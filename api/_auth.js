@@ -10,6 +10,8 @@ const googleJwks = createRemoteJWKSet(
 
 // Returns the uid of a valid Firebase ID token owned by allowedUid; throws Unauthorized otherwise.
 export async function checkUser(authorization, { projectId, allowedUid, jwks = googleJwks }) {
+  // Unset env vars must fail closed, not skip the audience/uid checks.
+  if (!projectId || !allowedUid) throw new Unauthorized()
   const token = /^Bearer (.+)$/.exec(authorization ?? '')?.[1]
   if (!token) throw new Unauthorized()
   try {
@@ -18,7 +20,7 @@ export async function checkUser(authorization, { projectId, allowedUid, jwks = g
       audience: projectId,
       algorithms: ['RS256'],
     })
-    if (payload.sub !== allowedUid) throw new Unauthorized()
+    if (!payload.sub || payload.sub !== allowedUid) throw new Unauthorized()
     return payload.sub
   } catch (e) {
     // Hide jose details from callers; handlers only map this to 401.
