@@ -1,7 +1,7 @@
 // The column next to the main menu: what it shows depends on the selected menu (홈·일정·작업·파일·미디어·설정)
 import { useEffect, useState } from 'react'
 import { X, SkipBack, SkipForward, Play, Pause, FolderOpen, FileText, RefreshCw } from 'lucide-react'
-import { toggleTodo, removeTodo, removeEvent, watchEventsRange } from './firebase.js'
+import { toggleTodo, removeTodo, removeEvent, watchEventsRange, linkEmail, signInEmail, currentEmail, onAccount } from './firebase.js'
 import { dateLabel } from './commands.js'
 
 const pad = (n) => String(n).padStart(2, '0')
@@ -193,6 +193,51 @@ function Media({ media }) {
 // ── 설정: switches that change the running app (saved by the main process) ──
 const AWAKE = [['ac', '충전 중에만'], ['always', '항상'], ['off', '끄기']]
 
+const AUTH_ERRORS = {
+  'auth/email-already-in-use': '이미 있는 계정이에요. [기존 계정으로 로그인]을 눌러 주세요',
+  'auth/weak-password': '비밀번호는 6자 이상',
+  'auth/wrong-password': '이메일이나 비밀번호가 맞지 않아요',
+  'auth/invalid-credential': '이메일이나 비밀번호가 맞지 않아요',
+}
+
+// Link this device's anonymous user to an email (keeps data) or sign in to an existing account
+function Account() {
+  const [email, setEmail] = useState(currentEmail)
+  const [form, setForm] = useState({ email: '', password: '' })
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  useEffect(() => onAccount(setEmail), [])
+  const submit = async (action) => {
+    setBusy(true); setErr('')
+    try {
+      await action(form.email.trim(), form.password)
+      setEmail(currentEmail()) // linking fires no auth event
+    } catch (e) {
+      setErr(AUTH_ERRORS[e.code] ?? '연결하지 못했어요. 잠시 뒤 다시 해 주세요')
+    }
+    setBusy(false)
+  }
+  const field = (key) => ({ value: form[key], onChange: (e) => setForm({ ...form, [key]: e.target.value }) })
+  return (
+    <div className="setting setting--col">
+      <span>계정<small>{email ? '폰 CRONOS와 같은 일정·할 일을 봐요' : '이메일로 연결하면 폰 CRONOS에서도 같은 일정·할 일을 봐요'}</small></span>
+      {email ? (
+        <div className="account"><p className="linked">연결됨 · {email}</p></div>
+      ) : (
+        <form className="account" onSubmit={(e) => { e.preventDefault(); submit(linkEmail) }}>
+          <input type="email" placeholder="이메일" autoComplete="username" {...field('email')} />
+          <input type="password" placeholder="비밀번호 (6자 이상)" autoComplete="new-password" {...field('password')} />
+          <div className="row">
+            <button className="primary" type="submit" disabled={busy}>이 기기를 계정에 연결</button>
+            <button className="text-btn" type="button" disabled={busy} onClick={() => submit(signInEmail)}>기존 계정으로 로그인</button>
+          </div>
+          {err && <p className="account-error" role="alert">{err}</p>}
+        </form>
+      )}
+    </div>
+  )
+}
+
 function Settings({ city }) {
   const [s, setS] = useState(null)
   useEffect(() => {
@@ -207,6 +252,7 @@ function Settings({ city }) {
     <section className="panel">
       <h2 className="panel-head">설정</h2>
       <div className="settings">
+        <Account />
         <label className="setting">
           <span>“크로노스” 음성 대기<small>끄면 불러도 대답하지 않아요</small></span>
           <input type="checkbox" role="switch" checked={s.listening} onChange={(e) => set('listening', e.target.checked)} />

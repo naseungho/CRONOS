@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app'
 import { getAnalytics, isSupported } from 'firebase/analytics'
-import { getAuth, onAuthStateChanged, signInAnonymously } from 'firebase/auth'
+import { getAuth, onAuthStateChanged, onIdTokenChanged, signInAnonymously, linkWithCredential, signInWithEmailAndPassword, EmailAuthProvider } from 'firebase/auth'
 import { getFirestore, collection, query, where, onSnapshot, addDoc, updateDoc, deleteDoc, doc, getDocs } from 'firebase/firestore'
 
 // Web API key is a public identifier, not a secret; access is guarded by firestore.rules
@@ -21,10 +21,26 @@ const db = getFirestore(app)
 // Analytics needs cookies + an http(s) origin; skip it where unsupported (e.g. Electron loading file://)
 isSupported().then((ok) => ok && getAnalytics(app))
 
-// ponytail: anonymous user per device; link to Google sign-in when data must follow the person across devices
-export function onUser(cb, onError) {
-  return onAuthStateChanged(auth, (u) => (u ? cb(u.uid) : signInAnonymously(auth).catch(onError)))
+// Desktop starts anonymous (then links an email); the phone passes anonymous:false and shows its own login screen
+export function onUser(cb, onError, { anonymous = true } = {}) {
+  return onAuthStateChanged(auth, (u) => {
+    if (u) cb(u.uid, u)
+    else if (anonymous) signInAnonymously(auth).catch(onError)
+    else cb(null)
+  })
 }
+
+// Keeps the uid, so existing data stays; the anonymous user becomes an email user
+export async function linkEmail(email, password) {
+  await linkWithCredential(auth.currentUser, EmailAuthProvider.credential(email, password))
+}
+export async function signInEmail(email, password) {
+  await signInWithEmailAndPassword(auth, email, password)
+}
+export const idToken = () => auth.currentUser.getIdToken()
+export const currentEmail = () => auth.currentUser?.email ?? null
+// linkWithCredential fires no auth-state event, so callers re-read after it; token changes cover sign-in/out
+export const onAccount = (cb) => onIdTokenChanged(auth, (u) => cb(u?.email ?? null))
 
 // Data lives under users/{uid}/… so firestore.rules can lock each user to their own documents
 const col = (uid, name) => collection(db, 'users', uid, name)
