@@ -1,0 +1,51 @@
+import { initializeApp } from 'firebase/app'
+import { getAnalytics, isSupported } from 'firebase/analytics'
+import { getAuth, onAuthStateChanged, signInAnonymously } from 'firebase/auth'
+import { getFirestore, collection, query, where, onSnapshot, addDoc, updateDoc, deleteDoc, doc, getDocs } from 'firebase/firestore'
+
+// Web API key is a public identifier, not a secret; access is guarded by firestore.rules
+const firebaseConfig = {
+  apiKey: 'AIzaSyBWvcedO3jMqHpMaAhNADappLGGYHaUbWg',
+  authDomain: 'cronos-3cf15.firebaseapp.com',
+  projectId: 'cronos-3cf15',
+  storageBucket: 'cronos-3cf15.firebasestorage.app',
+  messagingSenderId: '448568359094',
+  appId: '1:448568359094:web:fd4c114873e704833f4e17',
+  measurementId: 'G-8JCHWS7TMC',
+}
+
+export const app = initializeApp(firebaseConfig)
+const auth = getAuth(app)
+const db = getFirestore(app)
+
+// Analytics needs cookies + an http(s) origin; skip it where unsupported (e.g. Electron loading file://)
+isSupported().then((ok) => ok && getAnalytics(app))
+
+// ponytail: anonymous user per device; link to Google sign-in when data must follow the person across devices
+export function onUser(cb, onError) {
+  return onAuthStateChanged(auth, (u) => (u ? cb(u.uid) : signInAnonymously(auth).catch(onError)))
+}
+
+// Data lives under users/{uid}/… so firestore.rules can lock each user to their own documents
+const col = (uid, name) => collection(db, 'users', uid, name)
+const rows = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+
+export const watchTodos = (uid, cb, onError) =>
+  onSnapshot(col(uid, 'todos'), (s) => cb(rows(s).sort((a, b) => a.createdAt - b.createdAt)), onError)
+export const addTodo = (uid, text) => addDoc(col(uid, 'todos'), { text, done: false, createdAt: Date.now() })
+export const toggleTodo = (uid, t) => updateDoc(doc(col(uid, 'todos'), t.id), { done: !t.done })
+export const removeTodo = (uid, id) => deleteDoc(doc(col(uid, 'todos'), id))
+
+// date is 'YYYY-MM-DD'; sorting by time client-side avoids needing a composite index
+export const watchEvents = (uid, date, cb, onError) =>
+  onSnapshot(query(col(uid, 'events'), where('date', '==', date)), (s) => cb(rows(s).sort((a, b) => a.time.localeCompare(b.time))), onError)
+// from..to inclusive ('YYYY-MM-DD'); a range on one field needs no composite index either
+export const watchEventsRange = (uid, from, to, cb, onError) =>
+  onSnapshot(query(col(uid, 'events'), where('date', '>=', from), where('date', '<=', to)),
+    (s) => cb(rows(s).sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))), onError)
+export const addEvent =(uid, date, time, title) => addDoc(col(uid, 'events'), { date, time, title, createdAt: Date.now() })
+export const removeEvent = (uid, id) => deleteDoc(doc(col(uid, 'events'), id))
+// one-time read of events from `from` ('YYYY-MM-DD') on, soonest first — for "… 일정 취소해줘"
+export const upcomingEvents = async (uid, from) =>
+  rows(await getDocs(query(col(uid, 'events'), where('date', '>=', from))))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))

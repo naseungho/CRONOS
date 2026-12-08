@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CRONOS 디자인 시안 — 하루의 하늘</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@300;400;500;600&family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&text=CRONOS&display=swap" rel="stylesheet" />
+<style>
+/* ── "하루의 하늘": the page is the sky over Busan at this moment ── */
+:root {
+  --sky-top: #04060d; --sky-mid: #0a1228; --sky-low: #142046; --horizon: #3b4f86;
+  --body: #dfe8ff; --body-glow: rgba(223, 232, 255, .35);
+  --glass: rgba(8, 13, 26, .58); --glass-line: rgba(255, 255, 255, .08); --glass-raise: rgba(255, 255, 255, .05);
+  --text: #eef2fa; --muted: #9aa6bd; --faint: #6c7892;
+  --lume: #9cc8ff;         /* voice, controls */
+  --sun: #f3c77a;          /* time: hour marks, the hand, current menu */
+  --ok: #73d7a8; --warn: #f2a65a; --danger: #ff7b7b;
+  --sans: 'IBM Plex Sans KR', system-ui, sans-serif;
+  --voice: 'Gowun Batang', serif;      /* only what CRONOS says */
+  --mark: 'Cormorant Garamond', serif; /* only the wordmark */
+}
+* { box-sizing: border-box; margin: 0; }
+html { min-height: 100%; background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 42%, var(--sky-low) 72%, var(--horizon) 100%) fixed; }
+body {
+  --z: 1; color: var(--text); font: 400 15px/1.55 var(--sans); word-break: keep-all;
+  -webkit-font-smoothing: antialiased;
+}
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+ul { list-style: none; padding: 0; }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+
+/* preview-only toolbar (not part of the app) */
+.proof { display: flex; gap: 8px; align-items: center; justify-content: center; padding: 10px; font-size: 12px; color: #cfd6e4; background: rgba(0,0,0,.55); }
+.proof button { padding: 5px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.18); }
+.proof button[aria-pressed=true] { background: #fff; color: #111; }
+.proof .sep { width: 1px; height: 18px; background: rgba(255,255,255,.2); margin: 0 6px; }
+
+.app { display: grid; grid-template-columns: 392px minmax(0, 1fr) 352px; gap: 24px; height: calc(100vh / var(--z) - 47px); padding: 24px; }
+.left { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 12px; min-height: 0; }
+.glass { background: var(--glass); border: 1px solid var(--glass-line); border-radius: 22px; backdrop-filter: blur(18px) saturate(120%); padding: 24px; min-height: 0; }
+.side { display: flex; flex-direction: column; }
+.right { display: flex; flex-direction: column; overflow: hidden; }
+section + section { border-top: 1px solid var(--glass-line); margin-top: 22px; padding-top: 22px; }
+.head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; font-size: 13px; font-weight: 500; color: var(--muted); }
+.count { margin-left: 6px; padding: 0 7px; border-radius: 999px; background: rgba(156,200,255,.14); color: var(--lume); font-size: 12px; }
+
+/* rail */
+.rail { display: flex; flex-direction: column; gap: 4px; padding-top: 8px; }
+.rail button { position: relative; display: grid; justify-items: center; gap: 6px; padding: 10px 0; border-radius: 12px; color: var(--muted); font-size: 12px; }
+.rail button:hover { color: var(--text); background: rgba(255,255,255,.04); }
+.rail svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.6; }
+.rail button[aria-current=page] { color: var(--text); }
+.rail button[aria-current=page] svg { stroke: var(--sun); }
+.rail button[aria-current=page]::before { content: ''; position: absolute; left: 0; top: 50%; width: 3px; height: 24px; margin-top: -12px; border-radius: 0 3px 3px 0; background: var(--sun); }
+
+/* clock */
+.clock { padding-bottom: 22px; margin-bottom: 22px; border-bottom: 1px solid var(--glass-line); }
+.clock .time { font: 300 58px/1 var(--sans); letter-spacing: -.03em; }
+.clock .date { margin-top: 8px; font-size: 13px; color: var(--muted); }
+.clock .wx { display: flex; align-items: baseline; gap: 10px; margin-top: 14px; font-size: 13px; color: var(--muted); }
+.clock .wx b { font-size: 20px; font-weight: 500; color: var(--text); }
+.clock .sunline { margin-top: 6px; font-size: 12px; color: var(--faint); }
+
+/* lists */
+.view { flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: auto; scrollbar-width: none; }
+.empty { font-size: 13px; color: var(--muted); line-height: 1.7; }
+.empty q { color: var(--text); quotes: '“' '”'; }
+.evt { display: grid; grid-template-columns: 52px 1fr; gap: 8px; padding: 9px 0 9px 12px; border-left: 1px solid rgba(255,255,255,.14); }
+.evt .num { color: var(--sun); font-size: 13px; }
+.day { padding: 14px 0 4px; font-size: 13px; font-weight: 600; } .day span { color: var(--muted); font-weight: 400; margin-left: 6px; }
+.todo { display: flex; align-items: center; gap: 12px; min-height: 38px; }
+.todo i { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--muted); flex: none; }
+.todo.done i { background: var(--lume); border-color: var(--lume); }
+.todo.done span { color: var(--muted); text-decoration: line-through; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tile { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--glass-line); font-size: 13px; text-align: left; }
+.tile:hover { background: var(--glass-raise); }
+.file { display: grid; grid-template-columns: 1fr; padding: 8px 10px; border-radius: 10px; }
+.file:hover { background: var(--glass-raise); }
+.file b { font-weight: 400; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.file small { display: flex; gap: 12px; font-size: 12px; color: var(--muted); }
+.setting { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 13px; margin-bottom: 20px; }
+.setting small { display: block; color: var(--muted); font-size: 12px; }
+.switch { width: 40px; height: 22px; border-radius: 999px; background: var(--lume); position: relative; flex: none; }
+.switch::after { content: ''; position: absolute; top: 3px; right: 3px; width: 16px; height: 16px; border-radius: 50%; background: #0a1020; }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); padding: 3px; border: 1px solid var(--glass-line); border-radius: 12px; font-size: 12px; color: var(--muted); }
+.seg span { padding: 7px 0; text-align: center; border-radius: 9px; } .seg .on { background: rgba(255,255,255,.08); color: var(--text); }
+
+/* ── hero: the day arc ── */
+.center { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; }
+.sky { position: relative; width: min(100%, 700px); }
+.sky svg { width: 100%; height: auto; overflow: visible; display: block; }
+.arc { fill: none; stroke: rgba(255,255,255,.22); stroke-width: 1; stroke-dasharray: 2 6; }
+.arc-done { fill: none; stroke: var(--sun); stroke-width: 1.5; stroke-linecap: round; opacity: .8; }
+.horizon { stroke: rgba(255,255,255,.35); stroke-width: 1; }
+.hour { stroke: rgba(255,255,255,.35); } .hour-lbl { fill: var(--muted); font: 400 12px var(--sans); }
+.edge-lbl { fill: var(--muted); font: 400 12px var(--sans); }
+.orb { fill: var(--body); transition: fill 1s; }
+.halo { fill: var(--body-glow); }
+.ripple { fill: none; stroke: var(--lume); stroke-width: 1.5; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.listening .ripple { animation: ripple 2.4s cubic-bezier(.2,.7,.3,1) infinite; }
+.listening .ripple.r2 { animation-delay: .8s; } .listening .ripple.r3 { animation-delay: 1.6s; }
+@keyframes ripple { from { transform: scale(.6); opacity: .9; } to { transform: scale(3.4); opacity: 0; } }
+.wordmark { margin-top: 26px; text-align: center; }
+.wordmark h1 { font: 600 44px/1 var(--mark); letter-spacing: .42em; margin-right: -.42em; }
+.status { margin: 12px auto 0; width: fit-content; padding: 4px 14px; border-radius: 999px; background: rgba(8,13,26,.35); text-align: center; font-size: 14px; color: #c9d2e3; }
+.listening .status { color: var(--lume); }
+.cmd { width: min(620px, 100%); margin-top: 32px; }
+.cmd form { display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 18px; background: var(--glass); border: 1px solid rgba(255,255,255,.14); backdrop-filter: blur(18px); }
+.cmd input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; padding: 0 8px; }
+.cmd input::placeholder { color: var(--muted); }
+.mic { width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; color: var(--lume); }
+.listening .mic { background: var(--lume); color: #0a1020; }
+.mic svg, .send svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.7; }
+.send { width: 40px; height: 40px; display: grid; place-items: center; color: var(--muted); }
+.chips { display: flex; justify-content: center; gap: 6px; margin-top: 14px; flex-wrap: wrap; }
+.chips button { padding: 6px 13px; border-radius: 999px; border: 1px solid rgba(255,255,255,.14); background: var(--glass); backdrop-filter: blur(12px); color: #c9d2e3; font-size: 13px; }
+.chips button:hover { color: var(--text); border-color: rgba(255,255,255,.3); }
+
+/* right */
+.online { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ok); margin-bottom: 12px; }
+.online::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+.speech { font: 400 20px/1.6 var(--voice); letter-spacing: -.01em; }
+.you { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+.act { display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 7px 0; font-size: 13px; } .act time { color: var(--muted); font-size: 12px; }
+.player { display: grid; grid-template-columns: 56px 1fr; gap: 12px; align-items: center; }
+.cover { width: 56px; height: 56px; border-radius: 12px; background: rgba(255,255,255,.06); display: grid; place-items: center; font-size: 12px; color: var(--muted); }
+.track b { font-weight: 500; display: block; } .track small { color: var(--muted); font-size: 12px; }
+.ctrls { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 12px; }
+.ctrls button { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); }
+.ctrls .play { width: 44px; height: 44px; background: var(--text); color: #0a1020; }
+.ctrls svg { width: 18px; height: 18px; fill: currentColor; }
+.seek { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 12px; color: var(--muted); }
+.seek .bar { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.14); position: relative; } .seek .bar i { position: absolute; inset: 0 auto 0 0; width: 14%; background: var(--text); border-radius: 2px; }
+.meters { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 22px; }
+.meter div { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); } .meter b { color: var(--text); font-weight: 500; font-size: 13px; }
+.meter .bar { height: 3px; margin-top: 6px; border-radius: 2px; background: rgba(255,255,255,.1); } .meter .bar i { display: block; height: 100%; border-radius: 2px; background: var(--lume); }
+</style>
+</head>
+<body>
+<div class="proof" role="toolbar" aria-label="미리보기 조작">
+  시간대
+  <button data-phase="now" aria-pressed="true">지금</button>
+  <button data-phase="dawn" aria-pressed="false">새벽 6:20</button>
+  <button data-phase="day" aria-pressed="false">낮 13:00</button>
+  <button data-phase="dusk" aria-pressed="false">노을 17:40</button>
+  <button data-phase="night" aria-pressed="false">밤 22:30</button>
+  <span class="sep"></span>
+  <button id="listen" aria-pressed="false">"크로노스" 불렀을 때</button>
+</div>
+
+<div class="app" id="app">
+  <aside class="left">
+    <nav class="rail" id="rail" aria-label="주 메뉴"></nav>
+    <div class="glass side">
+      <div class="clock">
+        <div class="time num" id="time">13:02</div>
+        <div class="date num" id="date">2026. 10. 20 (화)</div>
+        <div class="wx"><b class="num">17°</b><span>부산, 흐림</span></div>
+      </div>
+      <div class="view" id="view"></div>
+    </div>
+  </aside>
+
+  <main class="center" id="center">
+    <div class="sky">
+      <svg viewBox="0 0 700 340" aria-hidden="true">
+        <path class="arc" d="M50 300 A300 300 0 0 1 650 300" />
+        <path class="arc-done" id="arcDone" d="" />
+        <g id="hours"></g>
+        <line class="horizon" x1="0" x2="700" y1="300" y2="300" />
+        <text class="edge-lbl" x="50" y="330" text-anchor="middle" id="lblL">해 뜸 6:36</text>
+        <text class="edge-lbl" x="650" y="330" text-anchor="middle" id="lblR">해 짐 17:43</text>
+        <g id="body">
+          <circle class="halo" r="26" />
+          <circle class="ripple" r="14" /><circle class="ripple r2" r="14" /><circle class="ripple r3" r="14" />
+          <circle class="orb" r="11" />
+        </g>
+      </svg>
+    </div>
+    <div class="wordmark"><h1>CRONOS</h1></div>
+    <p class="status" id="status">“크로노스”라고 불러 주세요</p>
+    <div class="cmd">
+      <form onsubmit="return false">
+        <button class="mic" type="button" aria-label="음성 입력"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+        <input placeholder="명령을 입력하거나, 말로 해 보세요" />
+        <button class="send" type="button" aria-label="보내기"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-7z"/></svg></button>
+      </form>
+      <div class="chips"><button>오늘 일정 알려줘</button><button>할 일 알려줘</button><button>날씨 어때?</button><button>음악 틀어줘</button></div>
+    </div>
+  </main>
+
+  <aside class="glass right">
+    <section>
+      <div class="online">연결됨</div>
+      <p class="speech">안녕하세요, 나승호님.<br />오늘 남은 일정이 없어요.</p>
+    </section>
+    <section>
+      <div class="head">최근 활동</div>
+      <div class="act"><span>“날씨 어때?”에 응답했습니다.</span><time class="num">오후 12:52</time></div>
+      <div class="act"><span>크롬을 실행했습니다.</span><time class="num">오후 12:40</time></div>
+    </section>
+    <section>
+      <div class="head">지금 재생 중</div>
+      <div class="player"><div class="cover">넷플릭스</div><div class="track"><b>넷플릭스</b><small>Chrome</small></div></div>
+      <div class="ctrls">
+        <button aria-label="이전"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM19 5v14L9 12z"/></svg></button>
+        <button class="play" aria-label="일시정지"><svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+        <button aria-label="다음"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM5 5v14l10-7z"/></svg></button>
+      </div>
+      <div class="seek num"><span>22:22</span><div class="bar"><i></i></div><span>2:34:45</span></div>
+    </section>
+    <section>
+      <div class="meters">
+        <div class="meter"><div><span>CPU</span><b class="num">12%</b></div><div class="bar"><i style="width:12%"></i></div></div>
+        <div class="meter"><div><span>RAM</span><b class="num">82%</b></div><div class="bar"><i style="width:82%;background:var(--warn)"></i></div></div>
+        <div class="meter"><div><span>SSD</span><b class="num">66%</b></div><div class="bar"><i style="width:66%"></i></div></div>
+        <div class="meter"><div><span>네트워크</span><b class="num">↓ 545 Kbps</b></div><div style="justify-content:flex-end;margin-top:4px">↑ 260 Kbps</div></div>
+      </div>
+    </section>
+  </aside>
+</div>
+
+<script>
+const SUNRISE = 6 * 60 + 36, SUNSET = 17 * 60 + 43 // Busan, 20 Oct
+const PHASES = {
+  night: { top: '#04060d', mid: '#0a1228', low: '#142046', hor: '#2f3f72', body: '#dfe8ff', glow: 'rgba(223,232,255,.30)' },
+  dawn:  { top: '#0e1430', mid: '#2b2f5e', low: '#6a5a8c', hor: '#e2a77e', body: '#ffe2b8', glow: 'rgba(255,214,160,.40)' },
+  day:   { top: '#1d4472', mid: '#3a6c9f', low: '#6f9cc6', hor: '#b7d0e6', body: '#fff3d6', glow: 'rgba(255,240,200,.45)' },
+  dusk:  { top: '#0f1230', mid: '#33295c', low: '#7a4a78', hor: '#f0aa5c', body: '#ffd38f', glow: 'rgba(255,200,130,.45)' },
+}
+const FIXED = { dawn: 6 * 60 + 20, day: 13 * 60, dusk: 17 * 60 + 40, night: 22 * 60 + 30 }
+const phaseOf = (m) => m < SUNRISE - 40 || m > SUNSET + 50 ? 'night' : m < SUNRISE + 50 ? 'dawn' : m > SUNSET - 50 ? 'dusk' : 'day'
+const pad = (n) => String(n).padStart(2, '0')
+const hm = (m) => `${Math.floor(m / 60) % 24}:${pad(Math.round(m % 60))}`
+const R = 300, CX = 350, CY = 300
+const pt = (t) => { const a = Math.PI * (1 - t); return [CX + R * Math.cos(a), CY - R * Math.sin(a)] }
+
+// hour marks along the day arc (a sundial): 9, 12, 15
+const hours = document.getElementById('hours')
+for (const h of [9, 12, 15]) {
+  const t = (h * 60 - SUNRISE) / (SUNSET - SUNRISE), [x, y] = pt(t), [x2, y2] = [CX + (x - CX) * 1.05, CY + (y - CY) * 1.05]
+  hours.insertAdjacentHTML('beforeend', `<line class="hour" x1="${x}" y1="${y}" x2="${x2}" y2="${y2}"/><text class="hour-lbl" x="${CX + (x - CX) * 1.12}" y="${CY + (y - CY) * 1.12 + 4}" text-anchor="middle">${h}시</text>`)
+}
+
+let mode = 'now'
+function render() {
+  const now = new Date()
+  const mins = mode === 'now' ? now.getHours() * 60 + now.getMinutes() : FIXED[mode]
+  const ph = PHASES[phaseOf(mins)], s = document.documentElement.style
+  s.setProperty('--sky-top', ph.top); s.setProperty('--sky-mid', ph.mid); s.setProperty('--sky-low', ph.low); s.setProperty('--horizon', ph.hor)
+  s.setProperty('--body', ph.body); s.setProperty('--body-glow', ph.glow)
+  const isDay = mins >= SUNRISE && mins <= SUNSET
+  // by day the sun walks sunrise→sunset; by night the moon walks sunset→sunrise
+  const t = isDay ? (mins - SUNRISE) / (SUNSET - SUNRISE) : ((mins - SUNSET + 1440) % 1440) / (1440 - (SUNSET - SUNRISE))
+  const [x, y] = pt(t)
+  document.getElementById('body').setAttribute('transform', `translate(${x} ${y})`)
+  const [sx, sy] = pt(0)
+  document.getElementById('arcDone').setAttribute('d', `M${sx} ${sy} A${R} ${R} 0 0 1 ${x} ${y}`)
+  document.getElementById('lblL').textContent = isDay ? `해 뜸 ${hm(SUNRISE)}` : `해 짐 ${hm(SUNSET)}`
+  document.getElementById('lblR').textContent = isDay ? `해 짐 ${hm(SUNSET)}` : `해 뜸 ${hm(SUNRISE)}`
+  hours.style.display = isDay ? '' : 'none'
+  document.getElementById('time').textContent = `${pad(Math.floor(mins / 60))}:${pad(mins % 60)}`
+}
+
+// menus: each shows its own view in the left surface
+const ICON = {
+  홈: '<path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-6h4v6"/>',
+  일정: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  작업: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/>',
+  파일: '<path d="M4 6a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>',
+  미디어: '<circle cx="12" cy="12" r="8"/><path d="M10 9l5 3-5 3z"/>',
+  설정: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
+}
+const VIEWS = {
+  홈: `<section><div class="head">오늘의 일정</div>
+        <div class="evt"><span class="num">15:00</span><span>기획 회의</span></div>
+        <div class="evt"><span class="num">19:30</span><span>운동</span></div></section>
+      <section><div class="head">할 일 <span class="count num">2</span></div>
+        <div class="todo"><i></i><span>보고서 초안 작성</span></div>
+        <div class="todo"><i></i><span>장보기</span></div>
+        <div class="todo done"><i></i><span>이메일 확인</span></div></section>`,
+  일정: `<section><div class="head">앞으로 7일 <span class="count num">3</span></div>
+        <div class="day">오늘<span>10월 20일</span></div>
+        <div class="evt"><span class="num">15:00</span><span>기획 회의</span></div>
+        <div class="evt"><span class="num">19:30</span><span>운동</span></div>
+        <div class="day">금요일<span>10월 23일</span></div>
+        <div class="evt"><span class="num">14:00</span><span>팀 회의</span></div></section>`,
+  작업: `<section><div class="head">남은 할 일 <span class="count num">2</span></div>
+        <div class="todo"><i></i><span>보고서 초안 작성</span></div><div class="todo"><i></i><span>장보기</span></div></section>
+      <section><div class="head">완료한 일 <span class="count num">1</span></div><div class="todo done"><i></i><span>이메일 확인</span></div></section>`,
+  파일: `<section><div class="head">폴더</div><div class="tiles">
+        <button class="tile">바탕화면</button><button class="tile">문서</button><button class="tile">다운로드</button><button class="tile">사진</button></div></section>
+      <section><div class="head">최근 수정한 파일</div>
+        <div class="file"><b>20233422_나승호_프로젝트중간결과.docx</b><small><span>Desktop</span><span>6일 전</span></small></div>
+        <div class="file"><b>스크린샷 2026-10-20 124955.png</b><small><span>Screenshots</span><span>13분 전</span></small></div></section>`,
+  미디어: `<section><div class="head">지금 재생 중</div>
+        <div class="cover" style="width:100%;height:auto;aspect-ratio:16/9;font:600 22px var(--sans)">넷플릭스</div></section>
+      <section><div class="head">바로 열기</div><div class="tiles">
+        <button class="tile">유튜브</button><button class="tile">넷플릭스</button><button class="tile">티빙</button><button class="tile">쿠팡플레이</button><button class="tile">디즈니+</button><button class="tile">Spotify</button></div></section>`,
+  설정: `<section><div class="head">설정</div>
+        <div class="setting"><span>“크로노스” 음성 대기<small>끄면 불러도 대답하지 않아요</small></span><i class="switch"></i></div>
+        <div class="setting"><span>Windows 시작 시 자동 실행<small>로그인하면 트레이에서 대기</small></span><i class="switch"></i></div>
+        <div style="font-size:13px;margin-bottom:10px">절전 막기</div><div class="seg"><span>충전 중에만</span><span class="on">항상</span><span>끄기</span></div></section>`,
+}
+const rail = document.getElementById('rail'), view = document.getElementById('view')
+let current = '홈'
+function drawRail() {
+  rail.innerHTML = Object.keys(ICON).map((k) => `<button ${k === current ? 'aria-current="page"' : ''} data-menu="${k}"><svg viewBox="0 0 24 24">${ICON[k]}</svg>${k}</button>`).join('')
+  view.innerHTML = VIEWS[current]
+}
+rail.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { current = b.dataset.menu; drawRail() } })
+drawRail()
+
+document.querySelectorAll('[data-phase]').forEach((b) => b.addEventListener('click', () => {
+  mode = b.dataset.phase
+  document.querySelectorAll('[data-phase]').forEach((x) => x.setAttribute('aria-pressed', x === b))
+  render()
+}))
+document.getElementById('listen').addEventListener('click', (e) => {
+  const on = document.getElementById('center').classList.toggle('listening')
+  e.currentTarget.setAttribute('aria-pressed', on)
+  document.getElementById('status').textContent = on ? '듣고 있어요' : '“크로노스”라고 불러 주세요'
+})
+render(); setInterval(render, 30000)
+const fit = () => { const z = Math.min(1, innerWidth / 1600); document.body.style.zoom = z; document.body.style.setProperty("--z", z) }
+addEventListener("resize", fit); fit()
+</script>
+</body>
+</html>

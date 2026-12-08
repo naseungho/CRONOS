@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CRONOS 디자인 시안 v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@300;400;500;600&family=Noto+Serif+KR:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&text=CRONSXIV&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink: #05080f; --deep: #0a101c; --raise: #111a2b; --line: #1b2638; --line-strong: #2a3a55;
+  --text: #e7ecf4; --muted: #8a97ad; --lume: #8fd0ff; --lume-soft: rgba(143,208,255,.12);
+  --brass: #cfae6e; --brass-soft: rgba(207,174,110,.16); --ok: #5fd3a0; --warning: #f2a04a; --danger: #ff6b6b;
+  --font: 'IBM Plex Sans KR', system-ui, sans-serif; --serif: 'Noto Serif KR', serif; --roman: 'Cinzel', serif;
+  --ease: cubic-bezier(.2,.8,.2,1);
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { background: #02040a; }
+body { color: var(--text); font: 400 15px/1.55 var(--font); word-break: keep-all; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+ul { list-style: none; padding: 0; }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+
+.review { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; padding: 14px 16px; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line); }
+.review b { color: var(--text); font-weight: 500; margin-right: 6px; }
+.review button { padding: 6px 12px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--muted); }
+.review button[aria-pressed=true] { color: var(--ink); background: var(--lume); border-color: var(--lume); }
+
+#fit { position: relative; overflow: hidden; }
+#stage { width: 1440px; height: 880px; transform-origin: 0 0; position: absolute; top: 0; left: 0;
+  background: radial-gradient(36% 48% at 50% 40%, rgba(76,122,190,.10), transparent 72%), var(--ink);
+  display: grid; grid-template-columns: 64px 316px minmax(0,1fr) 336px; gap: 20px; padding: 22px; }
+
+.rail { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.mark { width: 44px; height: 44px; margin: 4px 0 18px; border-radius: 50%; border: 1px solid var(--brass); display: grid; place-items: center; font: 600 17px var(--roman); color: var(--brass); letter-spacing: .02em; }
+.rail button { position: relative; width: 64px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0; border-radius: 10px; color: var(--muted); font-size: 12px; transition: color .2s var(--ease), background .2s var(--ease); }
+.rail button:hover { color: var(--text); background: var(--deep); }
+.rail button svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.rail button[aria-current=page] { color: var(--text); }
+.rail button[aria-current=page] svg { stroke: var(--brass); }
+.rail button[aria-current=page]::before { content: ''; position: absolute; left: 0; top: 50%; width: 3px; height: 26px; margin-top: -13px; border-radius: 0 3px 3px 0; background: var(--brass); }
+.rail .spacer { flex: 1; }
+.rail .listening { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11px; color: var(--ok); }
+.rail .listening i { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+
+.surface { background: var(--deep); border: 1px solid var(--line); border-radius: 20px; padding: 22px; min-height: 0; display: flex; flex-direction: column; }
+.sec + .sec { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 20px; }
+.grow { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; font-size: 13px; font-weight: 500; color: var(--muted); }
+.head span { display: inline-flex; align-items: center; gap: 8px; }
+.count { min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--lume-soft); color: var(--lume); font-size: 12px; line-height: 18px; text-align: center; }
+.text-btn { font-size: 12px; color: var(--muted); padding: 2px 8px; border-radius: 8px; }
+.text-btn:hover { color: var(--lume); background: var(--raise); }
+.hint { font-size: 13px; color: var(--muted); line-height: 1.7; }
+.hint q { color: var(--text); quotes: '“' '”'; }
+
+.today { display: flex; align-items: baseline; justify-content: space-between; }
+.today .date { font-size: 19px; font-weight: 500; letter-spacing: -.01em; }
+.today .dow { font-size: 13px; color: var(--muted); margin-left: 6px; }
+.wx { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; color: var(--muted); }
+.wx b { font-size: 17px; font-weight: 500; color: var(--text); }
+.wx svg { width: 20px; height: 20px; stroke: var(--lume); fill: none; stroke-width: 1.6; }
+
+.timeline li { display: grid; grid-template-columns: 52px 14px 1fr; align-items: start; gap: 8px; padding: 6px 0; font-size: 14px; }
+.timeline .t { color: var(--brass); font-size: 13px; padding-top: 1px; }
+.timeline .dot { position: relative; height: 100%; }
+.timeline .dot::before { content: ''; position: absolute; left: 6px; top: 7px; width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--brass); background: var(--deep); }
+.timeline .dot::after { content: ''; position: absolute; left: 9px; top: 16px; bottom: -14px; width: 1px; background: var(--line-strong); }
+.timeline li:last-child .dot::after { display: none; }
+.timeline li.done { color: var(--muted); }
+.timeline li.done .dot::before { background: var(--brass); }
+.timeline li.next .dot::before { border-color: var(--lume); box-shadow: 0 0 0 3px var(--lume-soft); }
+.timeline small { display: block; font-size: 12px; color: var(--muted); }
+.timeline .in { color: var(--lume); font-size: 12px; }
+.day { padding: 14px 0 4px; font-size: 13px; font-weight: 600; }
+.day:first-child { padding-top: 0; }
+.day span { color: var(--muted); font-weight: 400; margin-left: 6px; }
+
+.todo li { display: flex; align-items: center; gap: 12px; min-height: 38px; font-size: 14px; }
+.todo i { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--muted); display: grid; place-items: center; }
+.todo li.done { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line-strong); }
+.todo li.done i { background: var(--lume); border-color: var(--lume); }
+.todo li.done i::after { content: ''; width: 4px; height: 8px; border: solid var(--ink); border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
+
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tile { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; text-align: left; }
+.tile:hover { background: var(--raise); border-color: var(--line-strong); }
+.tile svg { width: 16px; height: 16px; stroke: var(--muted); fill: none; stroke-width: 1.6; flex: none; }
+.files li { display: grid; grid-template-columns: 16px 1fr; column-gap: 12px; padding: 8px; border-radius: 10px; }
+.files li:hover { background: var(--raise); }
+.files svg { grid-row: span 2; width: 16px; height: 16px; stroke: var(--muted); fill: none; stroke-width: 1.6; margin-top: 3px; }
+.files b { font-weight: 400; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.files small { font-size: 12px; color: var(--muted); display: flex; gap: 12px; }
+
+.setting { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 13px; }
+.setting + .setting { margin-top: 20px; }
+.setting small { display: block; font-size: 12px; color: var(--muted); }
+.switch { flex: none; width: 40px; height: 22px; border-radius: 999px; background: var(--lume); position: relative; }
+.switch::after { content: ''; position: absolute; top: 3px; left: 21px; width: 16px; height: 16px; border-radius: 50%; background: var(--ink); }
+.switch.off { background: var(--raise); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.switch.off::after { left: 3px; background: var(--muted); }
+.seg { display: grid; grid-template-columns: repeat(3,1fr); margin-top: 10px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; font-size: 12px; text-align: center; }
+.seg span { padding: 7px 0; border-radius: 7px; color: var(--muted); }
+.seg .on { background: var(--raise); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.info { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: 12px; }
+.info dt { color: var(--muted); } .info dd { margin: 0; }
+
+.center { display: flex; flex-direction: column; align-items: center; min-width: 0; padding-top: 4px; }
+.dialwrap { position: relative; width: 500px; height: 500px; margin: 24px 0 14px; display: grid; place-items: center; }
+.dialwrap svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.rim { fill: none; stroke: var(--line-strong); }
+.face { stroke: var(--line); }
+.tick { stroke: #34445f; stroke-width: 1; } .tick.h { stroke: var(--brass); stroke-width: 2; }
+.numeral { font: 500 14px var(--roman); fill: var(--brass); letter-spacing: .06em; }
+.daytrack { fill: none; stroke: var(--line); stroke-width: 3; }
+.daypast { fill: none; stroke: var(--line-strong); stroke-width: 3; }
+.event { fill: none; stroke: var(--brass); stroke-width: 6; stroke-linecap: round; }
+.event.past { stroke: rgba(207,174,110,.4); }
+.daylabel { font: 400 11px var(--font); fill: var(--muted); }
+.eventlabel { font: 500 12px var(--font); fill: var(--text); }
+.eventlabel tspan { fill: var(--brass); }
+.nowline { stroke: var(--brass); stroke-width: 1.5; }
+.ring circle { fill: none; stroke: var(--lume); }
+.ring, .hand { transform-box: view-box; transform-origin: 50% 50%; }
+.ra circle { stroke-width: 1; opacity: .3; } .rb circle { stroke-width: 1.5; opacity: .5; stroke-linecap: round; } .rc circle { stroke-width: 1; opacity: .25; }
+.ra { animation: spin 90s linear infinite; } .rb { animation: spin 60s linear infinite; } .rc { animation: spin 120s linear infinite reverse; }
+.hand { transition: transform .5s cubic-bezier(.3,1.45,.55,1); }
+.hand path { fill: var(--brass); } .hand line { stroke: var(--brass); stroke-width: 1.5; stroke-linecap: round; }
+.hand circle { fill: var(--lume); }
+.st-listening .ra { animation-duration: 10s; } .st-listening .rb { animation-duration: 6s; }
+.st-thinking .rb { animation-duration: 1.6s; } .st-thinking .rc { animation-duration: 3s; }
+.st-speaking .ra { animation-duration: 10s; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.dialtext { position: relative; text-align: center; }
+.wave { display: flex; justify-content: center; align-items: center; gap: 4px; height: 28px; margin-bottom: 6px; }
+.wave span { width: 3px; height: 3px; border-radius: 2px; background: var(--lume); opacity: .4; }
+.st-listening .wave span, .st-speaking .wave span { opacity: 1; animation: wave var(--d) ease-in-out infinite alternate; }
+@keyframes wave { from { height: 12%; } to { height: 100%; } }
+.bigtime { font: 300 76px/1 var(--font); letter-spacing: -.04em; }
+.bigtime small { font-size: 28px; color: var(--muted); letter-spacing: -.02em; margin-left: 4px; }
+.status { margin-top: 12px; font-size: 13px; color: var(--muted); }
+.st-listening .status, .st-thinking .status, .st-speaking .status { color: var(--lume); }
+
+.caption { width: 600px; margin-top: 8px; text-align: center; min-height: 92px; }
+.caption .you { font-size: 13px; color: var(--muted); }
+.caption .you time { margin-right: 6px; }
+.caption .says { margin-top: 6px; font: 400 21px/1.55 var(--serif); letter-spacing: -.01em; }
+.command { width: 600px; margin-top: 18px; }
+.bar { display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 16px; background: var(--deep); border: 1px solid var(--line-strong); }
+.bar .mic { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; color: var(--lume); }
+.bar .mic.on { background: var(--lume); color: var(--ink); }
+.bar svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.bar .ph { flex: 1; color: var(--muted); padding: 0 6px; }
+.bar .send { width: 40px; height: 40px; display: grid; place-items: center; color: var(--muted); }
+.chips { display: flex; justify-content: center; gap: 6px; margin-top: 14px; }
+.chips span { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+
+.media { display: grid; grid-template-columns: 112px 1fr; gap: 14px; align-items: center; }
+.thumb { width: 112px; aspect-ratio: 16/9; border-radius: 8px; background: #1a2436; position: relative; overflow: hidden; }
+.thumb::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(135deg, #22304a 0 10px, #1a2436 10px 20px); opacity: .6; }
+.thumb b { position: absolute; left: 8px; bottom: 6px; font-size: 11px; font-weight: 500; color: #fff; }
+.media .title { font-size: 14px; font-weight: 500; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.media .meta { font-size: 12px; color: var(--muted); margin-top: 2px; display: flex; gap: 10px; }
+.mctl { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+.mctl button { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); }
+.mctl button.play { width: 40px; height: 40px; background: var(--lume); color: var(--ink); }
+.mctl svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linejoin: round; }
+.prog { flex: 1; height: 3px; border-radius: 2px; background: var(--line); position: relative; }
+.prog i { position: absolute; left: 0; top: 0; bottom: 0; width: 38%; border-radius: 2px; background: var(--lume); }
+.ptime { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 8px; }
+
+.act li { display: grid; grid-template-columns: 44px 1fr; gap: 10px; padding: 7px 0; font-size: 13px; }
+.act time { color: var(--muted); font-size: 12px; padding-top: 1px; }
+.act li b { font-weight: 400; }
+.act li b em { font-style: normal; color: var(--lume); }
+
+.meters { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 20px; }
+.mh { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+.mh b { color: var(--text); font-weight: 500; font-size: 13px; }
+.mb { height: 3px; margin-top: 6px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.mb i { display: block; height: 100%; border-radius: 2px; }
+.msub { text-align: right; margin-top: 4px; font-size: 11px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<div class="review" role="group" aria-label="시안 보기 옵션">
+  <b>CRONOS 디자인 시안 v2</b>
+  <span>문자판 상태</span>
+  <button data-st="idle" aria-pressed="true">대기</button>
+  <button data-st="listening" aria-pressed="false">듣는 중</button>
+  <button data-st="thinking" aria-pressed="false">생각 중</button>
+  <button data-st="speaking" aria-pressed="false">말하는 중</button>
+  <span style="margin-left:10px">왼쪽 메뉴를 눌러 각 화면을 볼 수 있어요</span>
+</div>
+
+<div id="fit"><div id="stage" class="st-idle">
+
+  <nav class="rail" aria-label="주 메뉴">
+    <div class="mark" title="CRONOS">C</div>
+    <button data-v="home" aria-current="page"><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg>홈</button>
+    <button data-v="schedule"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>일정</button>
+    <button data-v="tasks"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>작업</button>
+    <button data-v="files"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>파일</button>
+    <button data-v="media"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m10 8.5 5 3.5-5 3.5z"/></svg>미디어</button>
+    <button data-v="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg>설정</button>
+    <div class="spacer"></div>
+    <div class="listening"><i></i>듣는 중</div>
+  </nav>
+
+  <aside class="surface" id="side">
+    <section class="sec">
+      <div class="today"><div><span class="date num" id="sdate">10월 20일</span><span class="dow" id="sdow">화요일</span></div></div>
+      <div class="wx"><svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 11a3.5 3.5 0 0 0 1 7z"/></svg><b class="num">17°</b>부산, 흐림. 내일은 맑아요.</div>
+    </section>
+    <div id="view" class="grow" style="margin-top:20px;border-top:1px solid var(--line);padding-top:20px"></div>
+  </aside>
+
+  <main class="center">
+    <div class="dialwrap"><svg viewBox="0 0 440 440" id="dial" aria-hidden="true"></svg>
+      <div class="dialtext">
+        <div class="wave" id="wave"></div>
+        <div class="bigtime num" id="bigtime">13:24<small>:08</small></div>
+        <div class="status" id="status">“크로노스”라고 불러 주세요</div>
+      </div>
+    </div>
+    <div class="caption" aria-live="polite">
+      <div class="you"><time class="num">오후 1:22</time>오늘 일정 알려줘</div>
+      <div class="says">오늘 일정은 두 개예요. 오후 2시에 기획 회의, 저녁 7시에 운동이 있어요.</div>
+    </div>
+    <div class="command">
+      <div class="bar">
+        <span class="mic" id="mic"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>
+        <span class="ph">명령을 입력하거나 “크로노스”라고 불러 보세요</span>
+        <span class="send"><svg viewBox="0 0 24 24"><path d="M4 12 20 4l-6 16-3-7z"/></svg></span>
+      </div>
+      <div class="chips"><span>오늘 일정 알려줘</span><span>할 일 알려줘</span><span>날씨 어때?</span><span>음악 틀어줘</span></div>
+    </div>
+  </main>
+
+  <aside class="surface">
+    <section class="sec">
+      <div class="head"><span>지금 재생 중</span><span class="muted" style="font-weight:400">YouTube</span></div>
+      <div class="media">
+        <div class="thumb"><b>LIVE</b></div>
+        <div><div class="title">로파이 재즈 라디오, 일하면서 듣기 좋은 음악</div><div class="meta"><span>Lofi Jazz Cafe</span></div></div>
+      </div>
+      <div class="mctl">
+        <button aria-label="이전"><svg viewBox="0 0 24 24"><path d="M18 6 9 12l9 6zM6 6v12"/></svg></button>
+        <button class="play" aria-label="일시정지"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button>
+        <button aria-label="다음"><svg viewBox="0 0 24 24"><path d="m6 6 9 6-9 6zM18 6v12"/></svg></button>
+        <div class="prog"><i></i></div>
+      </div>
+      <div class="ptime num"><span>23:41</span><span>1:02:10</span></div>
+    </section>
+    <section class="sec grow">
+      <div class="head"><span>최근 활동</span></div>
+      <ul class="act">
+        <li><time class="num">1:22</time><b>오늘 일정을 알려 드렸어요</b></li>
+        <li><time class="num">1:10</time><b><em>‘장보기’</em>를 할 일에 추가했어요</b></li>
+        <li><time class="num">12:48</time><b>크롬을 실행했어요</b></li>
+        <li><time class="num">12:47</time><b>내일 오후 3시에 <em>‘치과’</em> 일정을 추가했어요</b></li>
+      </ul>
+    </section>
+    <section class="sec">
+      <div class="head"><span>이 PC</span></div>
+      <div class="meters">
+        <div><div class="mh"><span>CPU</span><b class="num">18%</b></div><div class="mb"><i style="width:18%;background:var(--lume)"></i></div></div>
+        <div><div class="mh"><span>RAM</span><b class="num">83%</b></div><div class="mb"><i style="width:83%;background:var(--warning)"></i></div></div>
+        <div><div class="mh"><span>SSD</span><b class="num">66%</b></div><div class="mb"><i style="width:66%;background:var(--lume)"></i></div><div class="msub">313GB 남음</div></div>
+        <div><div class="mh"><span>네트워크</span><b class="num">↓ 2.3 Mbps</b></div><div class="msub">↑ 229 Kbps</div></div>
+      </div>
+    </section>
+  </aside>
+</div></div>
+
+<script>
+const EVENTS = [['09:00', '팀 스탠드업', '온라인'], ['14:00', '기획 회의', '3층 회의실'], ['19:00', '운동', '헬스장']]
+const DUR = 60
+const ICON = {
+  folder: '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+  file: '<svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg>',
+}
+const min = (t) => +t.slice(0, 2) * 60 + +t.slice(3)
+const now = () => new Date()
+const nowMin = () => { const d = now(); return d.getHours() * 60 + d.getMinutes() }
+
+function timelineHtml() {
+  const n = nowMin()
+  const next = EVENTS.find(([t]) => min(t) > n)
+  return '<ul class="timeline">' + EVENTS.map(([t, title, place]) => {
+    const cls = min(t) + DUR <= n ? 'done' : next && next[0] === t ? 'next' : ''
+    const left = min(t) - n
+    const inTxt = cls === 'next' ? `<span class="in">${left >= 60 ? Math.floor(left / 60) + '시간 ' : ''}${left % 60 ? (left % 60) + '분 ' : ''}뒤</span>` : ''
+    return `<li class="${cls}"><span class="t num">${t}</span><span class="dot"></span><span>${title} ${inTxt}<small>${place}</small></span></li>`
+  }).join('') + '</ul>'
+}
+
+const VIEWS = {
+  home: () => `
+    <section class="sec grow"><div class="head"><span>오늘 일정 <span class="count num">${EVENTS.length}</span></span></div>${timelineHtml()}</section>
+    <section class="sec grow"><div class="head"><span>할 일 <span class="count num">2</span></span></div>
+      <ul class="todo"><li><i></i>보고서 초안 쓰기</li><li><i></i>장보기</li><li class="done"><i></i>이메일 확인</li></ul></section>`,
+  schedule: () => `
+    <section class="sec grow"><div class="head"><span>앞으로 7일 <span class="count num">6</span></span></div>
+      <div class="day">오늘<span>10월 20일</span></div>${timelineHtml()}
+      <div class="day">내일<span>10월 21일</span></div>
+      <ul class="timeline"><li><span class="t num">15:00</span><span class="dot"></span><span>치과<small>부산대 치과</small></span></li></ul>
+      <div class="day">10월 23일 (목)</div>
+      <ul class="timeline"><li><span class="t num">10:00</span><span class="dot"></span><span>주간 회의</span></li><li><span class="t num">18:30</span><span class="dot"></span><span>저녁 약속<small>서면</small></span></li></ul>
+      <p class="hint" style="margin-top:auto"><q>금요일 오후 2시에 기획 회의 일정 추가해줘</q>처럼 말하면 일정이 생겨요.</p></section>`,
+  tasks: () => `
+    <section class="sec grow"><div class="head"><span>남은 할 일 <span class="count num">3</span></span></div>
+      <ul class="todo"><li><i></i>보고서 초안 쓰기</li><li><i></i>장보기</li><li><i></i>발표 자료 다듬기</li></ul></section>
+    <section class="sec grow"><div class="head"><span>완료한 일 <span class="count num">2</span></span><button class="text-btn">모두 지우기</button></div>
+      <ul class="todo"><li class="done"><i></i>이메일 확인</li><li class="done"><i></i>택배 받기</li></ul></section>`,
+  files: () => `
+    <section class="sec"><div class="head"><span>폴더</span></div>
+      <div class="tiles">${['바탕화면', '문서', '다운로드', '사진', '음악', '동영상'].map((f) => `<button class="tile">${ICON.folder}${f}</button>`).join('')}</div></section>
+    <section class="sec grow"><div class="head"><span>최근 수정한 파일</span></div>
+      <ul class="files">${[['프로젝트중간결과.docx', 'Desktop', '6일 전'], ['스크린샷 2026-10-20 124955.png', 'Screenshots', '40분 전'], ['발표자료_초안.pptx', '문서', '어제'], ['영수증_10월.pdf', '다운로드', '2일 전']]
+        .map(([n, f, t]) => `<li>${ICON.file}<b>${n}</b><small><span>${f}</span><span>${t}</span></small></li>`).join('')}</ul></section>`,
+  media: () => `
+    <section class="sec"><div class="head"><span>지금 재생 중</span></div>
+      <div class="thumb" style="width:100%;border-radius:10px"><b>LIVE</b></div>
+      <div style="margin-top:12px;font-weight:500">로파이 재즈 라디오, 일하면서 듣기 좋은 음악</div>
+      <div class="muted" style="font-size:12px;margin-top:2px">YouTube<span style="margin-left:10px">Lofi Jazz Cafe</span></div></section>
+    <section class="sec grow"><div class="head"><span>바로 열기</span></div>
+      <div class="tiles">${['유튜브', '유튜브 뮤직', '넷플릭스', '티빙', '디즈니+', '쿠팡플레이', '웨이브', '왓챠'].map((s) => `<button class="tile">${s}</button>`).join('')}</div></section>`,
+  settings: () => `
+    <section class="sec"><div class="head"><span>음성</span></div>
+      <div class="setting"><span>“크로노스” 음성 대기<small>끄면 불러도 대답하지 않아요</small></span><i class="switch"></i></div>
+      <div class="setting"><span>Windows 시작 시 자동 실행<small>로그인하면 트레이에서 조용히 기다려요</small></span><i class="switch"></i></div></section>
+    <section class="sec"><div class="head"><span>절전 막기</span></div>
+      <div class="hint">막으면 화면만 꺼지고 계속 들어요. 지금은 충전 중이에요.</div>
+      <div class="seg"><span>충전 중에만</span><span class="on">항상</span><span>끄기</span></div></section>
+    <section class="sec"><dl class="info"><dt>음성 인식</dt><dd>로컬 Whisper (base)</dd><dt>목소리</dt><dd>Fish Audio, 지정한 목소리</dd><dt>날씨 지역</dt><dd>부산</dd></dl></section>`,
+}
+
+const rail = document.querySelectorAll('.rail button')
+function show(v) {
+  document.getElementById('view').innerHTML = VIEWS[v]()
+  rail.forEach((b) => b.dataset.v === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'))
+}
+rail.forEach((b) => b.addEventListener('click', () => show(b.dataset.v)))
+show('home')
+
+const NS = 'http://www.w3.org/2000/svg', C = 220
+const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e }
+const pol = (r, deg) => [C + r * Math.sin(deg * Math.PI / 180), C - r * Math.cos(deg * Math.PI / 180)]
+const arc = (r, a0, a1) => { if (a1 < a0) a1 += 360; const [x0, y0] = pol(r, a0), [x1, y1] = pol(r, a1); return `M${x0} ${y0} A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1} ${y1}` }
+const dial = document.getElementById('dial')
+// One 24-hour dial, aviator style: noon at the top, midnight at the bottom, so the day's events sit in the upper half
+const DAY_R = 210, RIM = 192
+const ang = (m) => ((m / 1440) * 360 + 180) % 360
+el('circle', { cx: C, cy: C, r: RIM, class: 'rim' }, dial)
+el('circle', { cx: C, cy: C, r: 146, fill: '#0c1424', class: 'face' }, dial)
+for (let q = 0; q < 96; q++) {
+  const hour = q % 4 === 0, main = q % 24 === 0
+  el('line', { x1: C, x2: C, y1: C - RIM + (main ? 2 : hour ? 6 : 11), y2: C - RIM + 16, class: 'tick' + (hour ? ' h' : ''), 'stroke-width': main ? 2.5 : hour ? 1.5 : 1, transform: `rotate(${q * 3.75 + 180} ${C} ${C})` }, dial)
+}
+;[['XXIV', 0], ['VI', 360], ['XII', 720], ['XVIII', 1080]].forEach(([n, m]) => { const [x, y] = pol(160, ang(m)); el('text', { x, y, class: 'numeral', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, dial).textContent = n })
+el('circle', { cx: C, cy: C, r: DAY_R, class: 'daytrack' }, dial)
+const past = el('path', { class: 'daypast' }, dial)
+const evs = EVENTS.map(([t, title]) => {
+  const a0 = ang(min(t)), a1 = ang(min(t) + DUR)
+  const p = el('path', { d: arc(DAY_R, a0, a1), class: 'event' }, dial)
+  const mid = (a0 + a1) / 2
+  const [x, y] = pol(DAY_R + 18, mid)
+  const tx = el('text', { x, y, class: 'eventlabel', 'text-anchor': mid > 190 ? 'end' : mid < 170 ? 'start' : 'middle', 'dominant-baseline': mid > 100 && mid < 260 ? 'hanging' : 'auto' }, dial)
+  tx.innerHTML = `<tspan>${t}</tspan> ${title}`
+  return { p, t }
+})
+;[['ra', 132, '1 7'], ['rb', 120, '180 197'], ['rc', 108, '40 30 4 30']].forEach(([c, r, d]) => { const g = el('g', { class: 'ring ' + c }, dial); el('circle', { cx: C, cy: C, r, 'stroke-dasharray': d }, g) })
+// "now": one brass pointer that reaches from the rim onto the day track, and a lume bead sweeping the rim once a minute
+const nowHand = el('g', { class: 'hand' }, dial)
+el('line', { x1: C, x2: C, y1: C - DAY_R - 4, y2: C - RIM + 18, class: 'nowline' }, nowHand)
+el('path', { d: `M${C} ${C - RIM + 20} l-6 -11 h12 z` }, nowHand)
+const sh = el('g', { class: 'hand' }, dial); el('circle', { cx: C, cy: C - RIM, r: 3.2 }, sh)
+
+const wave = document.getElementById('wave')
+;[.7, 1.1, .8, 1.3, .9, 1.05, .75, 1.2, .85].forEach((d) => { const s = document.createElement('span'); s.style.setProperty('--d', d + 's'); wave.appendChild(s) })
+
+function tick() {
+  const d = now(), s = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds()
+  sh.style.transform = `rotate(${s * 6}deg)`
+  const dayDeg = ang(s / 60)
+  nowHand.style.transform = `rotate(${dayDeg}deg)`
+  past.setAttribute('d', s > 60 ? arc(DAY_R, 180, 180 + (s / 86400) * 360 - 0.01) : '')
+  evs.forEach(({ p, t }) => p.classList.toggle('past', min(t) + DUR <= nowMin()))
+  const p2 = (n) => String(n).padStart(2, '0')
+  document.getElementById('bigtime').innerHTML = `${p2(d.getHours())}:${p2(d.getMinutes())}<small>:${p2(d.getSeconds())}</small>`
+  document.getElementById('sdate').textContent = `${d.getMonth() + 1}월 ${d.getDate()}일`
+  document.getElementById('sdow').textContent = '일월화수목금토'[d.getDay()] + '요일'
+}
+tick(); setInterval(tick, 1000)
+
+const STATUS = { idle: '“크로노스”라고 불러 주세요', listening: '듣고 있어요', thinking: '생각 중…', speaking: '말하는 중…' }
+document.querySelectorAll('.review button').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('.review button').forEach((x) => x.setAttribute('aria-pressed', x === b))
+  document.getElementById('stage').className = 'st-' + b.dataset.st
+  document.getElementById('status').textContent = STATUS[b.dataset.st]
+  document.getElementById('mic').classList.toggle('on', b.dataset.st === 'listening')
+}))
+
+function fit() { const s = Math.min(1, innerWidth / 1440); const st = document.getElementById('stage'); st.style.transform = `scale(${s})`; document.getElementById('fit').style.height = 880 * s + 'px' }
+addEventListener('resize', fit); fit()
+</script>
+</body>
+</html>
