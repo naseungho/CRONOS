@@ -6,7 +6,8 @@ import {
 import { onUser, watchTodos, addTodo, removeTodo, watchEvents, addEvent, removeEvent, upcomingEvents } from './firebase.js'
 import { parseTodo, parseEvent, parseRemove, parseOpen, parseClose, YES, NO, dateLabel } from './commands.js'
 import { CITY, describe, fetchWeather, weatherReply } from './weather.js'
-import { chatSentences, stripCues, warmUp } from './chat.js'
+import { chatSentences, warmUp } from './chat.js'
+import { chatContext, stripCues } from './persona.js'
 import Sidebar, { mediaMeta } from './Sidebar.jsx'
 
 const USER = '나승호'
@@ -165,17 +166,6 @@ function mediaReply(action, media) {
   if (!media) return { text: '지금 재생할 수 있는 미디어가 없어요. 유튜브나 음악 앱에서 먼저 틀어 주세요.' }
   const text = { next: '다음으로 넘길게요.', prev: '이전으로 돌아갈게요.', pause: `${media.title}, 일시정지할게요.`, play: `${media.title}, 재생할게요.` }[action]
   return { text, media: action, log: [Music, `${media.service} 미디어를 ${{ next: '다음으로 넘겼', prev: '이전으로 돌렸', pause: '일시정지했', play: '재생했' }[action]}습니다.`] }
-}
-
-// what the chat model should know about right now, in one line
-function chatContext(now, events, todos, weather) {
-  const left = todos.filter((t) => !t.done).map((t) => t.text)
-  return [
-    now.toLocaleString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long', hour: 'numeric', minute: '2-digit' }),
-    weather ? weatherReply(weather) : '날씨 정보 없음',
-    events.length ? `오늘 일정: ${events.map((e) => `${e.time} ${e.title}`).join(', ')}` : '오늘 일정 없음',
-    left.length ? `남은 할 일: ${left.join(', ')}` : '남은 할 일 없음',
-  ].join(' / ')
 }
 
 // ponytail: keyword mock, replace with the real assistant API call
