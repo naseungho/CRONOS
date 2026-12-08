@@ -1,0 +1,16 @@
+// Run: node mobile/route.check.js
+import assert from 'node:assert/strict'
+import { route } from './route.js'
+
+const now = new Date(2026, 9, 13, 21, 0)
+
+assert.deepEqual(route('장보기 할 일 추가해줘', now), { kind: 'todo', todo: { text: '장보기' } })
+assert.deepEqual(route('내일 오후 3시에 팀 회의 일정 추가해줘', now), {
+  kind: 'event',
+  event: { date: '2026-10-14', time: '15:00', title: '팀 회의' },
+})
+assert.deepEqual(route('치과 일정 취소해줘', now), { kind: 'remove', remove: { kind: 'event', name: '치과' } })
+for (const cmd of ['내일 일정 많아서 피곤해', '오늘 일정 알려줘', '날씨 어때'])
+  assert.deepEqual(route(cmd, now), { kind: 'chat', text: cmd }, cmd)
+
+console.log('route: all checks passed')
