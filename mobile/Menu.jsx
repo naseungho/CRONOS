@@ -130,13 +130,14 @@ const SERVICES = [['유튜브', 'https://www.youtube.com'], ['유튜브 뮤직',
   ['티빙', 'https://www.tving.com'], ['디즈니+', 'https://www.disneyplus.com'], ['쿠팡플레이', 'https://www.coupangplay.com'],
   ['웨이브', 'https://www.wavve.com'], ['Spotify', 'https://open.spotify.com']]
 
-function Media({ uid }) {
+// the laptop's now-playing card — used by the 미디어 page and the right-hand (사람) menu, like the desktop's right panel
+export function NowPlaying({ uid }) {
   const [state, setState] = useState(undefined)
   useEffect(() => watchMedia(uid, setState, () => setState(null)), [uid])
   const m = state?.session
   return (
     <>
-      <h2>노트북에서 재생 중</h2>
+      <h2>지금 재생 중 (노트북)</h2>
       {state === undefined ? <div className="row empty">불러오는 중…</div> : !m ? <div className="row empty">노트북에서 재생 중인 미디어가 없어요.</div> : (
         <div className="np">
           <div className="art">{m.thumb ? <img src={m.thumb} alt="" /> : <span>{m.service}</span>}</div>
@@ -147,6 +148,14 @@ function Media({ uid }) {
         </div>
       )}
       <p className="note">노트북 CRONOS가 켜져 있을 때 바뀐 내용이 보여요.</p>
+    </>
+  )
+}
+
+function Media({ uid }) {
+  return (
+    <>
+      <NowPlaying uid={uid} />
       <hr />
       <h2>바로 열기</h2>
       <div className="tiles">{SERVICES.map(([label, url]) => <a key={label} href={url} target="_blank" rel="noreferrer">{label}</a>)}</div>

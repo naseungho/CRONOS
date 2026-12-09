@@ -7,7 +7,7 @@ import { CITY, describe, fetchWeather } from '../src/weather.js'
 import { chat, voice } from './api.js'
 import { route } from './route.js'
 import { listenOnce } from './voice.js'
-import Menu from './Menu.jsx'
+import Menu, { NowPlaying } from './Menu.jsx'
 
 const pad = (n) => String(n).padStart(2, '0')
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
@@ -261,6 +261,8 @@ export default function Phone() {
         <h2>최근 활동</h2>
         {activity.length ? activity.map((a, i) => <div className="row" key={i}><span className="t">{a.t}</span>{a.text}</div>)
           : <div className="row empty">아직 활동 기록이 없어요.</div>}
+        <hr />
+        {menu === 'right' && <NowPlaying uid={uid} />}
       </aside>
     </div>
   )
