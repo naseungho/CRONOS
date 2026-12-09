@@ -17,7 +17,7 @@
 - 목소리: Fish Audio, `FISH_VOICE_ID`, 모델 헤더 `FISH_TTS_MODEL`(현재 `s2.1-pro-free`), 감정 표시 `[happy]` 등은 텍스트에 그대로 넣는다(읽지 않고 연기됨).
 - 비밀 키 `GEMINI_API_KEY`, `FISH_API_KEY`, `FISH_VOICE_ID`, `ALLOWED_UID`는 **Vercel 환경 변수에만**. `mobile/`과 `src/` 어디에도 넣지 않는다.
 - Firestore 경로·규칙은 그대로: `users/{uid}/todos`, `users/{uid}/events`, `firestore.rules`(본인 uid만).
-- 로그인: 이메일·비밀번호. 노트북은 기존 익명 사용자(`qQX9Tf0Z…`)에 **link**(uid 유지), 연결 뒤 로그인 화면 없이 계속 열림. 폰은 같은 이메일로 로그인.
+- 로그인: 이메일·비밀번호. 노트북은 지금 익명 사용자(`cLFkk3it…`, 2026-12-08 새로 시작)에 **link**(uid 유지), 연결 뒤 로그인 화면 없이 계속 열림. 폰은 같은 이메일로 로그인.
 - 대화: 추가·삭제(parseTodo/parseEvent/parseRemove)만 바로 실행, 나머지는 모두 친구 대화. 대화 모델에 지금 시각·부산 날씨·오늘 일정·남은 할 일을 함께 보낸다(사용자 승인). 대화 기억은 폰 안 최근 12개 메시지(6번 주고받음)만.
 - 화면 색·글꼴은 노트북 CRONOS(`src/index.css`의 토큰, IBM Plex Sans KR, Cinzel) 따름. **UI는 적용 전에 미리보기를 보여 주고 사용자 승인**(사용자 원칙).
 - 노트북 CRONOS의 기존 동작(음성 호출, 대화 모드, Ollama, 명령)은 바뀌면 안 된다.
@@ -100,10 +100,10 @@ console.log('persona: all checks passed')
   - `idToken(): Promise<string>` — `auth.currentUser.getIdToken()` (만료 시 자동 갱신).
   - `currentEmail(): string|null`.
 
-- [ ] **Step 1: 데이터 위치 확인** — Firebase 콘솔 Firestore에서 `users/` 아래 문서가 있는 uid가 `qQX9Tf0Zo4fjOxskVxymzWPz6dE2` 하나뿐인지 확인. 다른 uid에 일정·할 일이 있으면 멈추고 사용자에게 알림(옮긴 뒤 진행).
+- [x] **Step 1: 데이터 위치 확인** — 2026-12-08 사용자가 새로 시작을 골라 옮길 데이터 없음(예전 `qQX9Tf0Z…` 계정은 사용자가 삭제).
 - [ ] **Step 2: 설정 화면 '계정' 칸 미리보기** — 익명일 때: 이메일·비밀번호 입력 + [이 기기를 계정에 연결] + [기존 계정으로 로그인] / 연결 뒤: "연결됨: ○○@○○" 한 줄. 노트북 앱에 CSS·DOM을 임시로 입혀 캡처 → 사용자 승인. 승인 전엔 Step 3로 가지 않는다.
 - [ ] **Step 3: `src/firebase.js` 함수와 설정 '계정' 칸 구현** — 실패 문구: `auth/email-already-in-use` → "이미 있는 계정이에요. [기존 계정으로 로그인]을 눌러 주세요", `auth/weak-password` → "비밀번호는 6자 이상", `auth/wrong-password`·`auth/invalid-credential` → "이메일이나 비밀번호가 맞지 않아요".
-- [ ] **Step 4: 실제 연결 확인** — 사용자가 노트북 설정에서 이메일로 연결 → CDP로 `auth.currentUser.uid`가 그대로 `qQX9Tf0Z…`이고 `isAnonymous === false`, 일정·할 일 목록이 전과 같음, CRONOS 재시작 후에도 같은 uid·로그인 화면 없음.
+- [ ] **Step 4: 실제 연결 확인** — 사용자가 노트북 설정에서 이메일로 연결 → CDP로 `auth.currentUser.uid`가 그대로 `cLFkk3it…`이고 `isAnonymous === false`, 일정·할 일 목록이 전과 같음, CRONOS 재시작 후에도 같은 uid·로그인 화면 없음.
 - [ ] **Step 5: Commit** — `git commit -m "feat: link the desktop's user to an email account"`
 
 ### Task 3: 서버 토큰 검사 `api/_auth.js`
