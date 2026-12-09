@@ -7,6 +7,7 @@ import { CITY, describe, fetchWeather } from '../src/weather.js'
 import { chat, voice } from './api.js'
 import { route } from './route.js'
 import { listenOnce } from './voice.js'
+import Menu from './Menu.jsx'
 
 const pad = (n) => String(n).padStart(2, '0')
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
@@ -181,7 +182,7 @@ export default function Phone() {
   return (
     <div className="phone">
       <div className="bar">
-        <button className="ib" onClick={() => setMenu('left')} aria-label="일정과 할 일">
+        <button className="ib" onClick={() => setMenu('left')} aria-label="메뉴">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
         </button>
         <button className="ib" onClick={() => setMenu('right')} aria-label="인사와 최근 활동">
@@ -251,21 +252,7 @@ export default function Phone() {
       </div>
 
       {menu && <div className="shade" onClick={() => setMenu('')} />}
-      <aside className={`drawer l${menu === 'left' ? ' open' : ''}`} aria-hidden={menu !== 'left'}>
-        {X}
-        <div className="clock">{pad(now.getHours())}:{pad(now.getMinutes())}</div>
-        <div className="date">{now.getMonth() + 1}월 {now.getDate()}일 {DAYS[now.getDay()]}요일</div>
-        <div className="wx"><Wx size={26} strokeWidth={1.6} /><b>{weather ? `${weather.temp}°` : '—'}</b>{CITY} {weather ? describe(weather.code).label : ''}</div>
-        <hr />
-        <h2>오늘의 일정</h2>
-        {events.length ? events.map((e) => <div className="row" key={e.id}><span className="t">{e.time}</span>{e.title}</div>)
-          : <div className="row empty">오늘 등록된 일정이 없어요.</div>}
-        <hr />
-        <h2>할 일 목록</h2>
-        {todayTodos.length ? todayTodos.map((t) => (
-          <div className={`row${t.done ? ' done' : ''}`} key={t.id}><span className={`box${t.done ? ' on' : ''}`} />{t.text}</div>
-        )) : <div className="row empty">할 일이 없어요.</div>}
-      </aside>
+      <Menu open={menu === 'left'} onClose={() => setMenu('')} uid={uid} now={now} weather={weather} Wx={Wx} city={CITY} describe={describe} events={events} todos={todayTodos} />
       <aside className={`drawer r${menu === 'right' ? ' open' : ''}`} aria-hidden={menu !== 'right'}>
         {X}
         <div className="on">● 연결됨</div>

@@ -83,3 +83,35 @@ hr { border:0; border-top:1px solid var(--line); margin:22px 0 }
 .drawer h2 { font-size:14px; font-weight:500; color:var(--muted); margin-bottom:8px }
 .on { font-size:13px; color:#5fd38d; margin-bottom:14px }
 .hello { font-size:22px; font-weight:600; line-height:1.4 }
+/* ☰ menu = the desktop sidebar: icon rail + page */
+.drawer.menu { display:flex; padding:0; width:min(94%, 400px) }
+.rail { width:68px; flex:none; display:flex; flex-direction:column; align-items:center; gap:4px; padding:max(64px, calc(env(safe-area-inset-top) + 56px)) 0 0; border-right:1px solid var(--line) }
+.rail button { width:60px; padding:8px 0; border:0; background:none; display:flex; flex-direction:column; align-items:center; gap:3px; font-size:12px; color:var(--soft); position:relative; cursor:pointer }
+.rail button[aria-current='page'] { color:var(--brass) }
+.rail button[aria-current='page']::before { content:''; position:absolute; left:-4px; top:12px; bottom:12px; width:3px; border-radius:2px; background:var(--brass) }
+.page { flex:1; min-width:0; overflow:auto; padding:max(64px, calc(env(safe-area-inset-top) + 56px)) 18px 24px }
+.page h2 { display:flex; justify-content:space-between; align-items:center }
+.page h2 .n { color:var(--brass); font-variant-numeric:tabular-nums }
+.page .clock { font-size:46px }
+.del { margin-left:auto; border:0; background:none; color:var(--muted); width:32px; height:32px; display:grid; place-items:center; cursor:pointer; flex:none }
+button.box { padding:0; background:none; cursor:pointer }
+button.box.on { background:var(--lume) }
+.day { font-size:12px; color:var(--lume); margin-top:10px }
+.text-btn { border:0; background:none; color:var(--lume); font-size:12px; cursor:pointer; padding:0 }
+.btn input { display:none }
+label.btn { display:block; border:1px solid var(--lume); background:none; color:var(--lume); font-weight:500 }
+.viewer { margin-top:12px; border:1px solid var(--line); border-radius:12px; padding:10px; overflow:hidden }
+.viewer-name { font-size:12px; color:var(--muted); margin-bottom:8px; overflow-wrap:anywhere }
+.viewer img, .viewer video { width:100%; max-height:50dvh; object-fit:contain; border-radius:8px; display:block }
+.viewer audio { width:100% }
+.viewer pre { max-height:40dvh; overflow:auto; white-space:pre-wrap; font:13px/1.5 var(--font) }
+.file { display:flex; gap:10px; align-items:center; padding:7px 0; font-size:14px; overflow-wrap:anywhere }
+.file svg { color:var(--muted); flex:none } .file small { margin-left:auto; color:var(--muted); font-size:12px; flex:none }
+.np { border:1px solid var(--line); border-radius:14px; padding:12px; display:flex; gap:12px; align-items:center }
+.np .art { width:64px; height:64px; border-radius:10px; background:var(--raise); display:grid; place-items:center; font-size:11px; color:var(--soft); flex:none; overflow:hidden }
+.np .art img { width:100%; height:100%; object-fit:cover }
+.np b { display:block; font-weight:500; font-size:14px; line-height:1.35 } .np small { color:var(--muted); font-size:12px }
+.tiles { display:grid; grid-template-columns:1fr 1fr; gap:8px }
+.tiles a { border:1px solid var(--line); border-radius:10px; padding:9px; font-size:13px; text-align:center; color:var(--soft); text-decoration:none }
+.set { padding:9px 0; font-size:14px; border-bottom:1px solid var(--line) } .set small { display:block; color:var(--muted); font-size:12px }
+.note { font-size:12px; color:var(--muted); margin-top:10px }

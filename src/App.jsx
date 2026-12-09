@@ -3,7 +3,7 @@ import {
   House, CalendarDays, SquareCheckBig, Folder, CirclePlay, Settings, Cloud, Sun, CloudSun, CloudFog, CloudRain, CloudSnow, CloudLightning,
   Mic, Send, Music, SkipBack, SkipForward, Play, Pause, Terminal, AppWindow, FileText, FolderOpen, Power, MessagesSquare, Bot, Moon, Package, Minus, Square, X,
 } from 'lucide-react'
-import { onUser, watchTodos, addTodo, removeTodo, watchEvents, addEvent, removeEvent, upcomingEvents } from './firebase.js'
+import { onUser, watchTodos, addTodo, removeTodo, watchEvents, addEvent, removeEvent, upcomingEvents, saveMedia } from './firebase.js'
 import { parseTodo, parseBareTodo, parseEvent, parseRemove, parseOpen, parseClose, YES, NO, dateLabel, isTask, askTask } from './commands.js'
 import { CITY, describe, fetchWeather, weatherReply } from './weather.js'
 import { chatSentences, warmUp } from './chat.js'
@@ -268,6 +268,14 @@ export default function App() {
   // media.py sends a thumbnail only when the track changes, so keep the last one across updates
   useEffect(() => window.cronos?.onMedia(({ session }) =>
     setMedia((prev) => session && { ...session, thumb: 'thumb' in session ? session.thumb : prev?.thumb })), [])
+  // share it with the phone's 미디어 menu — only when the track, play state or cover changes, not on position ticks
+  const shared = media && [media.title, media.artist, media.service, media.playing, media.thumb?.length].join('\n')
+  useEffect(() => {
+    if (!uid) return
+    const m = media && { title: media.title ?? '', artist: media.artist ?? '', service: media.service ?? '', playing: !!media.playing,
+      thumb: media.thumb && media.thumb.length < 700_000 ? media.thumb : null } // a Firestore doc holds at most 1 MiB
+    saveMedia(uid, m).catch(() => {}) // the phone just shows nothing new if this fails
+  }, [uid, shared]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function run(cmd) {
     cmd = cmd.trim()

@@ -1,7 +1,7 @@
 import { initializeApp } from 'firebase/app'
 import { getAnalytics, isSupported } from 'firebase/analytics'
 import { getAuth, onAuthStateChanged, onIdTokenChanged, signInAnonymously, linkWithCredential, signInWithEmailAndPassword, EmailAuthProvider } from 'firebase/auth'
-import { getFirestore, collection, query, where, onSnapshot, addDoc, updateDoc, deleteDoc, doc, getDocs } from 'firebase/firestore'
+import { getFirestore, collection, query, where, onSnapshot, addDoc, updateDoc, deleteDoc, doc, getDocs, setDoc } from 'firebase/firestore'
 
 // Web API key is a public identifier, not a secret; access is guarded by firestore.rules
 const firebaseConfig = {
@@ -65,3 +65,8 @@ export const removeEvent = (uid, id) => deleteDoc(doc(col(uid, 'events'), id))
 export const upcomingEvents = async (uid, from) =>
   rows(await getDocs(query(col(uid, 'events'), where('date', '>=', from))))
     .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
+
+// the laptop's now-playing, shown on the phone: one doc, overwritten on each track / play-state change
+const mediaDoc = (uid) => doc(db, 'users', uid, 'state', 'media')
+export const saveMedia = (uid, session) => setDoc(mediaDoc(uid), { session, at: Date.now() })
+export const watchMedia = (uid, cb, onError) => onSnapshot(mediaDoc(uid), (s) => cb(s.data() ?? null), onError)
