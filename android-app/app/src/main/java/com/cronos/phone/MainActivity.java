@@ -299,21 +299,22 @@ public class MainActivity extends Activity {
     static final String[][] ALIAS = {
         { "카톡", "카카오톡" }, { "유튜브", "youtube" }, { "유튜브뮤직", "youtubemusic" }, { "크롬", "chrome" },
         { "인스타", "instagram" }, { "인스타그램", "instagram" }, { "넷플릭스", "netflix" }, { "지메일", "gmail" },
-        { "구글맵", "지도" }, { "플레이스토어", "playstore" }, { "스포티파이", "spotify" }, { "틱톡", "tiktok" },
+        { "구글맵", "지도" }, { "플레이스토어", "playstore" }, { "스포티파이", "spotify" }, { "틱톡", "tiktok" }, { "트위치", "twitch" },
     };
     ResolveInfo findApp(String spoken) {
         String want = norm(spoken);
         for (String[] a : ALIAS) if (a[0].equals(want)) want = a[1];
         List<ResolveInfo> apps = getPackageManager().queryIntentActivities(
                 new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0);
-        ResolveInfo part = null;
+        ResolveInfo part = null, sound = null;
         for (ResolveInfo r : apps) {
             String label = norm(r.loadLabel(getPackageManager()).toString());
             if (label.isEmpty() || r.activityInfo.packageName.equals(getPackageName())) continue;
             if (label.equals(want)) return r;
+            if (sound == null && AppNames.soundsLike(want, label)) sound = r; // "넷플릭스" for Netflix
             if (part == null && (label.contains(want) || (want.length() >= 2 && want.contains(label)))) part = r;
         }
-        return part;
+        return sound != null ? sound : part;
     }
 
     /** newest file whose name contains the spoken name (with or without spaces): {id, name, mime} */
