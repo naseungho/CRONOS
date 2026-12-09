@@ -151,7 +151,7 @@ function PhoneNowPlaying() {
           <div className="row empty">폰에서 재생 중인 미디어를 보려면 CRONOS에 ‘알림 접근’을 허용해 주세요.</div>
           <button className="btn small" onClick={() => android.openMediaAccess()}>알림 접근 허용하러 가기</button>
         </>
-      ) : !m ? <div className="row empty">폰에서 재생 중인 미디어가 없어요.</div> : (
+      ) : !m ? null : (
         <div className="np">
           <div className="art">{m.thumb ? <img src={m.thumb} alt="" /> : <span>{m.service}</span>}</div>
           <div className="np-text">

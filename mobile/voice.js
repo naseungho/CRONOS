@@ -23,3 +23,11 @@ export function listenOnce({ Recognition = globalThis.webkitSpeechRecognition, a
     r.start()
   })
 }
+
+// "크로노스, 오늘 일정 알려줘" → '오늘 일정 알려줘'; just the name → ''; no call in it → null.
+// The same misspellings the desktop's listener accepts (voice/listen.py WAKE), anywhere in the sentence.
+const WAKE = /(?:크\s*로\s*노\s*[스즈]|클로노스|그로노스|크로노|c[h]?ronos)(?:야|아)?[\s,.!?~]*/i
+export function wakeRest(text) {
+  const m = text.match(WAKE)
+  return m ? text.slice(m.index + m[0].length).trim() : null
+}

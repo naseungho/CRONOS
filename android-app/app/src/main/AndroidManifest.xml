@@ -2,10 +2,19 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- "크로노스" with the app closed: a microphone service, and '다른 앱 위에 표시' so it may bring CRONOS to the front -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <!-- Android 11+ hides other apps unless declared: the speech service, and apps that open web links (유튜브, 넷플릭스 …) -->
     <queries>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
+        <!-- apps with a home-screen icon, so a media session shows 'YouTube' instead of com.google.android.youtube -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" />
@@ -29,6 +38,8 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <service android:name=".WakeService" android:exported="false" android:foregroundServiceType="microphone" />
 
         <!-- Only exists so Android lets us read media sessions (the user turns on 알림 접근 for CRONOS once). -->
         <service

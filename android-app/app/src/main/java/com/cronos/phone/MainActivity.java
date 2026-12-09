@@ -12,6 +12,8 @@ import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
@@ -24,6 +26,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Toast;
 
 import org.json.JSONObject;
 
@@ -39,16 +42,21 @@ import java.util.List;
  */
 public class MainActivity extends Activity {
     static final String HOST = "cronos-phone.vercel.app";
-    static final int REQ_FILE = 1, REQ_MIC = 2;
+    static final int REQ_FILE = 1, REQ_MIC = 2, REQ_WAKE = 3;
 
     WebView web;
     ValueCallback<Uri[]> fileCallback;
     SpeechRecognizer recognizer;
+    // "크로노스" while the app is open: back-to-back recognizer sessions; the page turns it off while busy or speaking
+    boolean wakeOn, waking, resumed;
+    String pendingWake; // "크로노스…" heard by WakeService while the app was closed; the page takes it when idle
+    final Handler main = new Handler(Looper.getMainLooper());
+    final Runnable nextWake = this::startWake;
     MediaSessionManager sessions;
     MediaController current;
     final MediaController.Callback onChange = new MediaController.Callback() {
         @Override public void onMetadataChanged(MediaMetadata m) { pushMedia(); }
-        @Override public void onPlaybackStateChanged(PlaybackState s) { pushMedia(); }
+        @Override public void onPlaybackStateChanged(PlaybackState s) { attachMedia(); } // stopped → pick another or empty the box
         @Override public void onSessionDestroyed() { attachMedia(); }
     };
     final MediaSessionManager.OnActiveSessionsChangedListener onSessions = list -> attachMedia();
@@ -82,9 +90,33 @@ public class MainActivity extends Activity {
         });
         sessions = (MediaSessionManager) getSystemService(MEDIA_SESSION_SERVICE);
         web.loadUrl("https://" + HOST + "/");
+        takeIntent(getIntent());
     }
 
-    @Override protected void onResume() { super.onResume(); attachMedia(); } // 알림 접근 may have just been turned on
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); takeIntent(i); }
+
+    void takeIntent(Intent i) {
+        String w = i == null ? null : i.getStringExtra("wake");
+        if (w == null) return;
+        i.removeExtra("wake");
+        pendingWake = w;
+        web.evaluateJavascript("window.__cronosCheckWake && window.__cronosCheckWake()", null);
+    }
+
+    /** background "크로노스": a microphone service may only be started while the app is on screen */
+    void startWakeService() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return;
+        startForegroundService(new Intent(this, WakeService.class));
+        if (!Settings.canDrawOverlays(this) && !getPreferences(MODE_PRIVATE).getBoolean("askedOverlay", false)) {
+            getPreferences(MODE_PRIVATE).edit().putBoolean("askedOverlay", true).apply();
+            Toast.makeText(this, "CRONOS를 켜 주세요. ‘크로노스’라고 부르면 앱이 열려요.", Toast.LENGTH_LONG).show();
+            startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
+        }
+    }
+
+    @Override protected void onResume() { super.onResume(); resumed = true; WakeService.appVisible(true); startWakeService(); attachMedia(); startWake(); } // 알림 접근 may have just been turned on
+
+    @Override protected void onPause() { resumed = false; stopWake(); WakeService.appVisible(false); super.onPause(); } // another app or screen off: stop listening
 
     @Override protected void onDestroy() {
         if (recognizer != null) recognizer.destroy();
@@ -105,21 +137,34 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onRequestPermissionsResult(int req, String[] perms, int[] granted) {
-        if (req != REQ_MIC) return;
-        if (granted.length > 0 && granted[0] == PackageManager.PERMISSION_GRANTED) startListening();
-        else heard(null);
+        boolean ok = granted.length > 0 && granted[0] == PackageManager.PERMISSION_GRANTED;
+        if (ok) startWakeService();
+        if (req == REQ_MIC) { if (ok) startListening(); else heard(null); }
+        if (req == REQ_WAKE) { if (ok) startWake(); else wakeOn = false; }
     }
 
     // ── speech ──
-    void startListening() {
+    void ensureRecognizer() {
         if (recognizer == null) {
             recognizer = SpeechRecognizer.createSpeechRecognizer(this);
             recognizer.setRecognitionListener(new RecognitionListener() {
                 @Override public void onResults(Bundle b) {
                     ArrayList<String> r = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                    heard(r == null || r.isEmpty() ? "" : r.get(0));
+                    if (!waking) { heard(r == null || r.isEmpty() ? "" : r.get(0)); return; }
+                    waking = false;
+                    String call = null;
+                    if (r != null) for (String t : r) if (WakeService.isCall(t)) { call = t; break; }
+                    if (call != null && wakeOn) {
+                        wakeOn = false; // the page turns it back on when it's done
+                        web.evaluateJavascript("window.__cronosWake && window.__cronosWake(" + JSONObject.quote(call) + ")", null);
+                    } else main.postDelayed(nextWake, 100);
                 }
-                @Override public void onError(int error) { heard(""); }
+                @Override public void onError(int error) {
+                    if (!waking) { heard(""); return; }
+                    waking = false;
+                    if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) { wakeOn = false; return; }
+                    main.postDelayed(nextWake, error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ? 1000 : 250);
+                }
                 @Override public void onReadyForSpeech(Bundle b) {}
                 @Override public void onBeginningOfSpeech() {}
                 @Override public void onRmsChanged(float v) {}
@@ -129,10 +174,39 @@ public class MainActivity extends Activity {
                 @Override public void onEvent(int t, Bundle b) {}
             });
         }
+    }
+
+    Intent speechIntent() {
         Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ko-KR");
-        recognizer.startListening(i);
+        i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5); // a call misheard in the first guess is often right in another
+        return i;
+    }
+
+    void startListening() {
+        main.removeCallbacks(nextWake);
+        ensureRecognizer();
+        if (waking) { recognizer.cancel(); waking = false; }
+        recognizer.startListening(speechIntent());
+    }
+
+    void startWake() {
+        main.removeCallbacks(nextWake);
+        if (!wakeOn || !resumed || waking) return;
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, REQ_WAKE);
+            return;
+        }
+        ensureRecognizer();
+        waking = true;
+        recognizer.startListening(speechIntent());
+    }
+
+    void stopWake() {
+        main.removeCallbacks(nextWake);
+        if (waking && recognizer != null) recognizer.cancel();
+        waking = false;
     }
 
     /** text = what was heard ("" if nothing), null = no microphone permission */
@@ -158,7 +232,7 @@ public class MainActivity extends Activity {
                 PlaybackState st = c.getPlaybackState();
                 if (st != null && st.getState() == PlaybackState.STATE_PLAYING) { pick = c; break; }
             }
-            if (pick == null && !list.isEmpty()) pick = list.get(0);
+            if (pick == null) for (MediaController c : list) if (live(c)) { pick = c; break; }
             if (current != null) current.unregisterCallback(onChange);
             current = pick;
             if (current != null) current.registerCallback(onChange);
@@ -168,13 +242,21 @@ public class MainActivity extends Activity {
         pushMedia();
     }
 
+    /** playing or paused counts; an app that was left (stopped, ended, nothing loaded) does not — the box stays empty */
+    static boolean live(MediaController c) {
+        PlaybackState st = c.getPlaybackState();
+        if (st == null || c.getMetadata() == null) return false;
+        int s = st.getState();
+        return s != PlaybackState.STATE_NONE && s != PlaybackState.STATE_STOPPED && s != PlaybackState.STATE_ERROR;
+    }
+
     String mediaJson() {
         try {
             JSONObject o = new JSONObject();
             o.put("access", mediaAccess());
             MediaController c = current;
             MediaMetadata m = c == null ? null : c.getMetadata();
-            if (m == null) return o.toString();
+            if (m == null || !live(c)) return o.toString();
             PlaybackState st = c.getPlaybackState();
             String app = c.getPackageName();
             try { app = getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(app, 0)).toString(); } catch (Exception ignored) {}
@@ -216,6 +298,14 @@ public class MainActivity extends Activity {
                 if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startListening();
                 else requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, REQ_MIC);
             });
+        }
+        /** the page calls this whenever it's idle; wake() stops when a call is heard, the app pauses, or stopWake() */
+        @JavascriptInterface public void wake(boolean on) {
+            runOnUiThread(() -> { wakeOn = on; if (on) startWake(); else stopWake(); });
+        }
+        /** what WakeService heard before the app opened, once */
+        @JavascriptInterface public String takeWake() {
+            String w = pendingWake; pendingWake = null; return w;
         }
         @JavascriptInterface public void stopListening() { runOnUiThread(() -> { if (recognizer != null) recognizer.stopListening(); }); }
         @JavascriptInterface public String nowPlaying() { return mediaJson(); }

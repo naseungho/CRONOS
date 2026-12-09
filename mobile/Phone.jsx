@@ -6,7 +6,7 @@ import { chatContext, stripCues } from '../src/persona.js'
 import { CITY, describe, fetchWeather } from '../src/weather.js'
 import { chat, voice } from './api.js'
 import { route } from './route.js'
-import { listenOnce } from './voice.js'
+import { listenOnce, wakeRest } from './voice.js'
 import Menu, { NowPlaying } from './Menu.jsx'
 
 const pad = (n) => String(n).padStart(2, '0')
@@ -166,6 +166,27 @@ export default function Phone() {
     if (heard.trim()) go(heard.trim())
     else busy.current = false
   }
+
+  // App open and idle → the Android app listens for "크로노스" (it stops itself on a call, in the background, or when told)
+  const android = globalThis.CronosAndroid
+  useEffect(() => {
+    if (!android?.wake || !uid) return
+    const idle = status === ''
+    android.wake(idle)
+    window.__cronosWake = async (said) => {
+      const rest = wakeRest(said) ?? ''
+      if (rest) { if (!run(rest)) android.wake(true); return }
+      if (busy.current) return android.wake(true)
+      audio.current ??= new Audio()
+      const u = await voice('[calm] 네?', { token: idToken }).catch(() => null)
+      if (u) await play(u)
+      mic()
+    }
+    // opened by "크로노스" while the app was closed: answer what was said once the page is ready
+    window.__cronosCheckWake = () => { const w = android.takeWake?.(); if (w) window.__cronosWake(w) }
+    if (idle) window.__cronosCheckWake()
+    return () => { if (idle) android.wake(false) }
+  }, [uid, status])
 
   if (uid === undefined) return <div className="phone" />
   if (uid === null) return <Login />
