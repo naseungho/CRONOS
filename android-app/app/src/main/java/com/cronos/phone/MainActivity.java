@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
     ValueCallback<Uri[]> fileCallback;
     SpeechRecognizer recognizer;
     // "크로노스" while the app is open: back-to-back recognizer sessions; the page turns it off while busy or speaking
-    boolean wakeOn, waking, resumed;
+    boolean wakeOn, waking, resumed, micRetry;
     String pendingWake; // "크로노스…" heard by WakeService while the app was closed; the page takes it when idle
     final Handler main = new Handler(Looper.getMainLooper());
     final Runnable nextWake = this::startWake;
@@ -168,10 +168,18 @@ public class MainActivity extends Activity {
                     } else main.postDelayed(nextWake, 100);
                 }
                 @Override public void onError(int error) {
-                    if (!waking) { heard(""); return; }
+                    // ERROR_CLIENT / BUSY / AUDIO: this recognizer got stuck (seen looping every 250ms, so the mic button
+                    // failed at once) — throw it away and start again with a new one
+                    boolean stuck = error == SpeechRecognizer.ERROR_CLIENT || error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY
+                            || error == SpeechRecognizer.ERROR_AUDIO;
+                    if (stuck) resetRecognizer();
+                    if (!waking) {
+                        if (stuck && micRetry) { micRetry = false; main.postDelayed(MainActivity.this::startMic, 400); return; }
+                        heard(""); return;
+                    }
                     waking = false;
                     if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) { wakeOn = false; return; }
-                    main.postDelayed(nextWake, error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ? 1000 : 250);
+                    main.postDelayed(nextWake, stuck ? 1000 : 250);
                 }
                 @Override public void onReadyForSpeech(Bundle b) {}
                 @Override public void onBeginningOfSpeech() {}
@@ -192,11 +200,20 @@ public class MainActivity extends Activity {
         return i;
     }
 
+    /** the mic button: a fresh recognizer, after the "크로노스" one has let go of the microphone */
     void startListening() {
         main.removeCallbacks(nextWake);
-        ensureRecognizer();
-        if (waking) { recognizer.cancel(); waking = false; }
-        recognizer.startListening(speechIntent());
+        micRetry = true;
+        boolean wasWaking = waking;
+        waking = false;
+        resetRecognizer(); // a cancelled wake session kept the mic a moment ("microphone unavailable") and could leave the client stuck
+        main.postDelayed(this::startMic, wasWaking ? 400 : 0);
+    }
+
+    void startMic() { ensureRecognizer(); recognizer.startListening(speechIntent()); }
+
+    void resetRecognizer() {
+        if (recognizer != null) { recognizer.destroy(); recognizer = null; }
     }
 
     void startWake() {

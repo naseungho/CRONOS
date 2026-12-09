@@ -117,7 +117,11 @@ public class WakeService extends Service {
                 }
                 @Override public void onError(int error) {
                     listening = false;
-                    main.postDelayed(next, error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ? 1000 : 250);
+                    // a stuck client (ERROR_CLIENT / BUSY / AUDIO) fails forever — start over with a new recognizer
+                    boolean stuck = error == SpeechRecognizer.ERROR_CLIENT || error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY
+                            || error == SpeechRecognizer.ERROR_AUDIO;
+                    if (stuck) { recognizer.destroy(); recognizer = null; }
+                    main.postDelayed(next, stuck ? 1000 : 250);
                 }
                 @Override public void onReadyForSpeech(Bundle b) {}
                 @Override public void onBeginningOfSpeech() {}
