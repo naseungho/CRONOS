@@ -4,7 +4,7 @@ import {
   Mic, Send, Music, SkipBack, SkipForward, Play, Pause, Terminal, AppWindow, FileText, FolderOpen, Power, MessagesSquare, Bot, Moon, Package, Minus, Square, X,
 } from 'lucide-react'
 import { onUser, watchTodos, addTodo, removeTodo, watchEvents, addEvent, removeEvent, upcomingEvents } from './firebase.js'
-import { parseTodo, parseEvent, parseRemove, parseOpen, parseClose, YES, NO, dateLabel } from './commands.js'
+import { parseTodo, parseBareTodo, parseEvent, parseRemove, parseOpen, parseClose, YES, NO, dateLabel } from './commands.js'
 import { CITY, describe, fetchWeather, weatherReply } from './weather.js'
 import { chatSentences, warmUp } from './chat.js'
 import { chatContext, stripCues } from './persona.js'
@@ -79,13 +79,14 @@ async function handle(cmd, { uid, now, events, todos, weather, pending, media, c
     if (YES.test(cmd)) return ask.run()
   }
 
-  const todo = parseTodo(cmd)
-  if (todo) {
+  const addTodoReply = async (todo) => {
     if (!todo.text) return { text: '어떤 할 일을 추가할까요? 예: “장보기 할 일 추가해줘”' }
     if (!uid) return { text: '아직 저장소에 연결되지 않았어요. 잠시 뒤 다시 말해 주세요.' }
     await addTodo(uid, todo.text)
     return { text: `‘${todo.text}’를 할 일에 추가했어요.`, log: [SquareCheckBig, `할 일 ‘${todo.text}’를 추가했습니다.`] }
   }
+  const todo = parseTodo(cmd)
+  if (todo) return addTodoReply(todo)
   const ev = parseEvent(cmd, now)
   if (ev) {
     if (!ev.title) return { text: '어떤 일정을 추가할까요? 예: “내일 오후 3시에 팀 회의 일정 추가해줘”' }
@@ -146,6 +147,9 @@ async function handle(cmd, { uid, now, events, todos, weather, pending, media, c
     if (!window.cronos) return { text: '프로그램 종료는 데스크탑 앱(npm run app)에서만 할 수 있어요.' }
     return closeReply(await window.cronos.close(close.name, false), close.name, pending)
   }
+  // "장보기 추가해줘" (no 할 일 / 일정): a todo in both modes — the chat model would only pretend to add it
+  const bare = parseBareTodo(cmd)
+  if (bare) return addTodoReply(bare)
   // 대화 모드: questions go to the chat model, which gets the schedule and weather as context
   // (so "내일 일정 많아서 피곤해" is talked about, not answered with a schedule readout)
   if (chatting) return null
