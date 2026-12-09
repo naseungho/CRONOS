@@ -411,6 +411,13 @@ public class MainActivity extends Activity {
         // ⏮ ⏯ ⏭ go out like a headset's buttons: Android hands them to the app the user last played (YouTube in its small
         // window), where a controller picked by us could land on another, paused music app
         @JavascriptInterface public void media(String action) {
+            // YouTube offers no '이전' (its actions lack SKIP_TO_PREVIOUS), so ⏮ there means 처음부터 다시
+            MediaController c = current;
+            PlaybackState st = c == null ? null : c.getPlaybackState();
+            if ("prev".equals(action) && st != null && (st.getActions() & PlaybackState.ACTION_SKIP_TO_PREVIOUS) == 0) {
+                c.getTransportControls().seekTo(0);
+                return;
+            }
             int key = "next".equals(action) ? KeyEvent.KEYCODE_MEDIA_NEXT
                     : "prev".equals(action) ? KeyEvent.KEYCODE_MEDIA_PREVIOUS : KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE;
             AudioManager audio = getSystemService(AudioManager.class);

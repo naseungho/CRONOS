@@ -162,7 +162,8 @@ async def snapshot(session):
         "position": round(secs(tl.position), 1), "duration": round(secs(tl.end_time), 1),
         # 브라우저는 위치를 가끔만 알린다. 마지막 갱신 시각을 같이 주면 화면이 그 사이를 계산해 채운다
         "updatedAt": int(updated.timestamp() * 1000) if hasattr(updated, "timestamp") else int(time.time() * 1000),
-        "canToggle": c.is_play_pause_toggle_enabled, "canPrev": c.is_previous_enabled,
+        "canToggle": c.is_play_pause_toggle_enabled,
+        "canPrev": c.is_previous_enabled or c.is_playback_position_enabled,   # 유튜브: '이전' 대신 처음부터
         "canNext": c.is_next_enabled or youtube_window(props.title) is not None,  # 유튜브 영상 한 편: Shift+N 으로
         "canSeek": c.is_playback_position_enabled and secs(tl.end_time) > 0,
     }
@@ -187,7 +188,10 @@ async def control(session, cmd):
             if hwnd:
                 youtube_next(hwnd)
     elif name == "prev":
-        await session.try_skip_previous_async()
+        if session.get_playback_info().controls.is_previous_enabled:
+            await session.try_skip_previous_async()
+        else:                                              # 유튜브는 '이전' 을 열어 주지 않는다 → 처음부터 다시
+            await session.try_change_playback_position_async(0)
     elif name == "seek" and arg:
         await session.try_change_playback_position_async(int(float(arg) * 10_000_000))
 
