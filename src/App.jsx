@@ -4,7 +4,7 @@ import {
   Mic, Send, Music, SkipBack, SkipForward, Play, Pause, Terminal, AppWindow, FileText, FolderOpen, Power, MessagesSquare, Bot, Moon, Package, Minus, Square, X,
 } from 'lucide-react'
 import { onUser, watchTodos, addTodo, removeTodo, watchEvents, addEvent, removeEvent, upcomingEvents } from './firebase.js'
-import { parseTodo, parseBareTodo, parseEvent, parseRemove, parseOpen, parseClose, YES, NO, dateLabel } from './commands.js'
+import { parseTodo, parseBareTodo, parseEvent, parseRemove, parseOpen, parseClose, YES, NO, dateLabel, isTask, askTask } from './commands.js'
 import { CITY, describe, fetchWeather, weatherReply } from './weather.js'
 import { chatSentences, warmUp } from './chat.js'
 import { chatContext, stripCues } from './persona.js'
@@ -81,6 +81,7 @@ async function handle(cmd, { uid, now, events, todos, weather, pending, media, c
 
   const addTodoReply = async (todo) => {
     if (!todo.text) return { text: '어떤 할 일을 추가할까요? 예: “장보기 할 일 추가해줘”' }
+    if (!isTask(todo.text)) return { text: askTask(todo.text) }
     if (!uid) return { text: '아직 저장소에 연결되지 않았어요. 잠시 뒤 다시 말해 주세요.' }
     await addTodo(uid, todo.text)
     return { text: `‘${todo.text}’를 할 일에 추가했어요.`, log: [SquareCheckBig, `할 일 ‘${todo.text}’를 추가했습니다.`] }

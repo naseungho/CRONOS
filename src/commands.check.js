@@ -1,6 +1,6 @@
 // Run: node src/commands.check.js
 import assert from 'node:assert/strict'
-import { parseTodo, parseEvent, parseRemove, parseOpen, parseClose, YES, NO, dateLabel, normalizeHours } from './commands.js'
+import { parseTodo, parseEvent, parseRemove, parseOpen, parseClose, YES, NO, dateLabel, normalizeHours, isTask, askTask } from './commands.js'
 
 const now = new Date(2026, 9, 13, 21, 0) // 2026-10-13 (화) 21:00
 
@@ -72,5 +72,13 @@ for (const [cmd, kind, name] of [
 assert.equal(parseRemove('장보기 할 일 추가해줘'), null)
 assert.equal(parseRemove('오늘 일정 알려줘'), null)
 assert.equal(parseTodo('장보기 할 일 삭제해줘'), null)
+
+// a to-do must say what to do: "우유" is asked back, "우유 사기" is saved
+for (const t of ['우유 사기', '장보기', '병원 가기', '운동하기', '운동', '영어 공부', '방 청소', '빨래', '수학 숙제', '엄마한테 전화', '치과 예약', '책상 정리', '발표 준비'])
+  assert.equal(isTask(t), true, t)
+for (const t of ['우유', '계란', '보고서', '엄마'])
+  assert.equal(isTask(t), false, t)
+assert.equal(askTask('우유'), '‘우유’로 무엇을 할까요? 예: 우유 사기')
+assert.equal(askTask('계란'), '‘계란’으로 무엇을 할까요? 예: 계란 사기')
 
 console.log('commands: all checks passed')

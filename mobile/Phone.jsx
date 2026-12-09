@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Sun, CloudSun, Cloud, CloudFog, CloudSnow, CloudLightning, CloudRain } from 'lucide-react'
-import { dateLabel } from '../src/commands.js'
+import { dateLabel, isTask, askTask } from '../src/commands.js'
 import { addEvent, addTodo, idToken, onUser, removeEvent, removeTodo, signInEmail, upcomingEvents, watchEvents, watchTodos } from '../src/firebase.js'
 import { chatContext, stripCues } from '../src/persona.js'
 import { CITY, describe, fetchWeather } from '../src/weather.js'
@@ -20,6 +20,7 @@ const NOT_FOUND_LOGIN = ['auth/wrong-password', 'auth/invalid-credential', 'auth
 async function act(r, uid, now, todos) {
   if (r.kind === 'todo') {
     if (!r.todo.text) return '[calm] 어떤 할 일을 추가할까요? 예: “장보기 할 일 추가해줘”'
+    if (!isTask(r.todo.text)) return `[calm] ${askTask(r.todo.text)}`
     await addTodo(uid, r.todo.text)
     return `[happy] ‘${r.todo.text}’를 할 일에 추가했어요.`
   }
