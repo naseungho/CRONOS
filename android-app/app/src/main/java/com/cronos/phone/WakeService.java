@@ -10,6 +10,11 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
+import android.content.ComponentName;
+import android.media.AudioManager;
+import android.media.session.MediaController;
+import android.media.session.MediaSessionManager;
+import android.media.session.PlaybackState;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
@@ -31,6 +36,18 @@ public class WakeService extends Service {
 
     static boolean isCall(String t) {
         return t.matches("(?is).*(크\\s*로\\s*노|클로노스|그로노스|c?h?ronos).*");
+    }
+
+    /** something is playing: the audio stream, or (more reliable on Samsung) a media session that says PLAYING */
+    static boolean mediaPlaying(Context c) {
+        if (c.getSystemService(AudioManager.class).isMusicActive()) return true;
+        try {
+            for (MediaController m : c.getSystemService(MediaSessionManager.class).getActiveSessions(new ComponentName(c, MediaListener.class))) {
+                PlaybackState st = m.getPlaybackState();
+                if (st != null && st.getState() == PlaybackState.STATE_PLAYING) return true;
+            }
+        } catch (SecurityException ignored) {} // 알림 접근 off: only the stream check
+        return false;
     }
 
     /** MainActivity tells us when it comes to the front or leaves */
@@ -84,6 +101,9 @@ public class WakeService extends Service {
         boolean want = !appInFront && getSystemService(PowerManager.class).isInteractive();
         if (!want) { stop(); return; }
         if (listening) return;
+        // The speech service takes audio focus each time it starts, which pauses YouTube and music players —
+        // so while something is playing we don't listen for "크로노스" and look again shortly.
+        if (mediaPlaying(this)) { main.postDelayed(next, 2000); return; }
         if (recognizer == null) {
             recognizer = SpeechRecognizer.createSpeechRecognizer(this);
             recognizer.setRecognitionListener(new RecognitionListener() {

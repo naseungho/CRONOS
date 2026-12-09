@@ -198,6 +198,9 @@ public class MainActivity extends Activity {
             requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, REQ_WAKE);
             return;
         }
+        // The speech service takes audio focus each time it starts, which pauses YouTube and music players —
+        // so while something is playing we don't listen for "크로노스" and look again shortly.
+        if (WakeService.mediaPlaying(this)) { main.postDelayed(nextWake, 2000); return; }
         ensureRecognizer();
         waking = true;
         recognizer.startListening(speechIntent());
