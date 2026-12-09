@@ -61,17 +61,28 @@ def youtube_window(title):
     return next((h for h, t in wins if probe and probe in t.lower()), None) or next((h for h, t in wins if t == "YouTube"), None)
 
 
+def focus(hwnd):
+    """창을 앞으로. Windows 는 다른 프로세스가 앞 창을 바꾸는 걸 막으니, 지금 앞 창의 입력 스레드에 잠깐 붙어서 바꾼다.
+    (Alt 키 꼼수는 CRONOS 창을 메뉴 모드로 만들어 다음 클릭을 먹었다 → ⏭ 가 한 번만 됐다)"""
+    user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
+    fg = user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), None)
+    me = kernel32.GetCurrentThreadId()
+    joined = fg and fg != me and user32.AttachThreadInput(me, fg, True)
+    user32.SetForegroundWindow(hwnd)
+    user32.BringWindowToTop(hwnd)
+    if joined:
+        user32.AttachThreadInput(me, fg, False)
+
+
 def youtube_next(hwnd):
     """크롬의 유튜브는 영상 한 편일 때 Windows 에 '다음' 을 열어 주지 않는다 → 그 창에 유튜브 단축키 Shift+N 을 보내고
     원래 창으로 돌아온다 (사용자가 고른 방식: 화면이 잠깐 유튜브로 바뀐다)."""
     user32 = ctypes.windll.user32
-    VK_SHIFT, VK_MENU, VK_N, UP = 0x10, 0x12, 0x4E, 0x2
+    VK_SHIFT, VK_N, UP = 0x10, 0x4E, 0x2
     back, was_min = user32.GetForegroundWindow(), user32.IsIconic(hwnd)
     if was_min:
         user32.ShowWindow(hwnd, 9)                         # SW_RESTORE
-    user32.keybd_event(VK_MENU, 0, 0, 0)                   # Alt 를 눌렀다 떼야 다른 프로세스가 창을 앞으로 가져올 수 있다
-    user32.keybd_event(VK_MENU, 0, UP, 0)
-    user32.SetForegroundWindow(hwnd)
+    focus(hwnd)
     time.sleep(0.25)
     if user32.GetForegroundWindow() == hwnd:               # 앞으로 못 가져왔으면 엉뚱한 창에 키를 보내지 않는다
         user32.keybd_event(VK_SHIFT, 0, 0, 0)
@@ -82,7 +93,7 @@ def youtube_next(hwnd):
     if was_min:
         user32.ShowWindow(hwnd, 6)                         # SW_MINIMIZE
     if back:
-        user32.SetForegroundWindow(back)
+        focus(back)
 
 
 SEEN = {}                                                  # (앱, 제목) → 알아낸 서비스. 다른 탭으로 옮겨도 유지
