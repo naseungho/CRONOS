@@ -11,6 +11,7 @@ for (const [cmd, text] of [
   ['할 일 추가: 우유 사기', '우유 사기'],
   ['할일에 운동하기 좀 넣어줘', '운동하기'],
   ['할 일 추가해줘', ''],
+  ['장보기 할 일 추가 해 줘', '장보기'],
 ]) assert.deepEqual(parseTodo(cmd), { text }, cmd)
 
 assert.equal(parseTodo('할 일 알려줘'), null)
@@ -32,6 +33,9 @@ for (const [cmd, date, time, title] of [
   ['크로노스. 내일 오후 3시에 팀회의 일정 추가하죠.'.replace('크로노스. ', ''), '2026-10-14', '15:00', '팀회의'],
   ['내일 오후 세시에 팀 회의 일정 추가해줘', '2026-10-14', '15:00', '팀 회의'],
   ['오전 열한 시 반에 병원 일정 잡아줄래', '2026-10-13', '11:30', '병원'],
+  // spaced endings after the verb (speech recognizer output)
+  ['내일 오후 3시에 테스트 회의 일정 추가 해 줘', '2026-10-14', '15:00', '테스트 회의'],
+  ['내일 오후 3시에 팀 회의 일정 등록 해 주세요', '2026-10-14', '15:00', '팀 회의'],
 ]) assert.deepEqual(parseEvent(cmd, now), { date, time, title }, cmd)
 
 for (const [cmd, want] of [
