@@ -82,6 +82,7 @@ export default function Phone() {
   const [text, setText] = useState('')
   const history = useRef([])
   const audio = useRef(null)
+  const busy = useRef(false) // set synchronously, so a second tap can't slip in before a re-render
 
   useEffect(() => { const id = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(id) }, [])
   useEffect(() => onUser(setUid, () => setUid(null), { anonymous: false }), [])
@@ -106,9 +107,7 @@ export default function Phone() {
   })
 
   // One path for mic and typed text. Sentences are voiced as they arrive; playback stays in order.
-  const run = async (input) => {
-    input = input.trim()
-    if (!input || !uid || status === 'busy') return
+  const go = async (input) => {
     audio.current ??= new Audio()
     setStatus('busy')
     setMsg('')
@@ -134,17 +133,28 @@ export default function Phone() {
     }
     await tail
     setStatus('')
+    busy.current = false
+  }
+  // false when ignored (empty, or another interaction is running)
+  const run = (input) => {
+    input = input.trim()
+    if (!input || !uid || busy.current) return false
+    busy.current = true
+    go(input)
+    return true
   }
 
   const mic = async () => {
-    if (status) return
+    if (busy.current) return
+    busy.current = true
     audio.current ??= new Audio() // created inside the tap so the phone lets it play later
     setMsg('')
     setStatus('listening')
     let heard = ''
     try { heard = await listenOnce() } catch { setMsg(MIC_FAIL) }
     setStatus('')
-    run(heard)
+    if (heard.trim()) go(heard.trim())
+    else busy.current = false
   }
 
   if (uid === undefined) return <div className="phone" />
@@ -186,12 +196,12 @@ export default function Phone() {
         </button>
         <div className="chips">
           {[['오늘 일정', '오늘 일정 알려줘'], ['할 일', '오늘 할 일 알려줘'], ['날씨', '오늘 날씨 알려줘']].map(([l, q]) => (
-            <button key={l} onClick={() => { audio.current ??= new Audio(); run(q) }}>{l}</button>
+            <button key={l} disabled={!!status} onClick={() => { audio.current ??= new Audio(); run(q) }}>{l}</button>
           ))}
         </div>
-        <input className="type" placeholder="글로 쓰기…" value={text} enterKeyHint="send"
+        <input className="type" disabled={!!status} placeholder="글로 쓰기…" value={text} enterKeyHint="send"
           onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { audio.current ??= new Audio(); run(text); setText('') } }} />
+          onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { audio.current ??= new Audio(); if (run(text)) setText('') } }} />
       </div>
     </div>
   )
