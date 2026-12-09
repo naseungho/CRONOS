@@ -4,3 +4,11 @@ dist-mobile
 .env
 api/.env.local
 .vercel
+
+.vercel
+.env*
+
+# phone APK: signing key stays local; only the TWA manifest is tracked
+twa/*
+!twa/twa-manifest.json
+!twa/build.mjs
