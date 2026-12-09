@@ -11,6 +11,8 @@ import { listenOnce } from './voice.js'
 const pad = (n) => String(n).padStart(2, '0')
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 const DAYS = ['일', '월', '화', '수', '목', '금', '토']
+const ROMAN = ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI']
+const USER = '나승호'
 const icon = (c) => (c <= 1 ? Sun : c === 2 ? CloudSun : c === 3 ? Cloud : c <= 48 ? CloudFog
   : (c >= 71 && c <= 77) || c === 85 || c === 86 ? CloudSnow : c >= 95 ? CloudLightning : CloudRain)
 const MIC_FAIL = '마이크를 쓸 수 없어요. 글로 써 주세요.'
@@ -81,6 +83,8 @@ export default function Phone() {
   const [status, setStatus] = useState('') // '' = idle, 'listening' | 'busy'
   const [msg, setMsg] = useState('')
   const [text, setText] = useState('')
+  const [menu, setMenu] = useState('') // '' | 'left' (time, weather, lists) | 'right' (greeting, activity)
+  const [activity, setActivity] = useState([])
   const history = useRef([])
   const audio = useRef(null)
   const busy = useRef(false) // set synchronously, so a second tap can't slip in before a re-render
@@ -128,7 +132,11 @@ export default function Phone() {
         const ctx = chatContext(n, events, todayTodos, weather)
         for await (const s of chat(history.current, input, ctx, { token: idToken })) say(s)
         history.current = [...history.current, { role: 'user', content: input }, { role: 'assistant', content: bot }].slice(-12)
-      } else say(await act(r, uid, n, todayTodos))
+      } else {
+        const line = await act(r, uid, n, todayTodos)
+        say(line)
+        if (line.startsWith('[happy]')) setActivity((a) => [{ t: `${pad(n.getHours())}:${pad(n.getMinutes())}`, text: stripCues(line) }, ...a].slice(0, 20))
+      }
     } catch (e) {
       say(`[calm] 처리하지 못했어요 (${e.code ?? e.message}).`)
     }
@@ -163,47 +171,110 @@ export default function Phone() {
 
   const Wx = weather ? icon(weather.code) : Cloud
   const label = status === 'listening' ? '듣고 있어요' : status === 'busy' ? '생각 중…' : msg || '눌러서 말해 주세요'
+  // seconds since midnight keep growing all day, so the hands' transition never spins backwards at :00 (same as the desktop)
+  const daySec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds()
+  const hand = (deg) => ({ transform: `rotate(${deg}deg)` })
+  const cur = now.getHours() * 60 + now.getMinutes()
+  const left = events.filter((e) => Number(e.time.slice(0, 2)) * 60 + Number(e.time.slice(3)) > cur).length
+  const send = () => { audio.current ??= new Audio(); if (run(text)) setText('') }
+  const X = <button className="ib x" onClick={() => setMenu('')} aria-label="닫기"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
   return (
     <div className="phone">
-      <div className="top">
-        <div>
-          <div className="word">CRONOS</div>
-          <div className="time">{pad(now.getHours())}:{pad(now.getMinutes())}</div>
-          <div className="date">{now.getMonth() + 1}월 {now.getDate()}일 {DAYS[now.getDay()]}요일</div>
-        </div>
-        <div className="wx">
-          <Wx size={22} strokeWidth={1.6} />
-          <b>{weather ? `${weather.temp}°` : '—'}</b>
-          {CITY} {weather ? describe(weather.code).label : ''}
-        </div>
+      <div className="bar">
+        <button className="ib" onClick={() => setMenu('left')} aria-label="일정과 할 일">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+        </button>
+        <button className="ib" onClick={() => setMenu('right')} aria-label="인사와 최근 활동">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg>
+        </button>
       </div>
-      <div className="card">
-        <h2>오늘의 일정</h2>
-        {events.length ? events.map((e) => <div className="row" key={e.id}><span className="t">{e.time}</span>{e.title}</div>)
-          : <div className="row empty">일정이 없어요</div>}
-        <div className="split" />
-        <h2>할 일</h2>
-        {todayTodos.length ? todayTodos.map((t) => (
-          <div className={`row${t.done ? ' done' : ''}`} key={t.id}><span className={`box${t.done ? ' on' : ''}`} />{t.text}</div>
-        )) : <div className="row empty">할 일이 없어요</div>}
+
+      {/* the desktop's chronometer; the inner rings speed up while listening / thinking */}
+      <div className={`core${status ? ` core--${status}` : ''}`}>
+        <svg viewBox="0 0 400 400" aria-hidden className="dial">
+          <defs>
+            <radialGradient id="dial-face" cx="50%" cy="42%" r="62%"><stop offset="0%" stopColor="#132039" /><stop offset="100%" stopColor="#070B14" /></radialGradient>
+          </defs>
+          <circle cx="200" cy="200" r="196" className="dial-rim" />
+          <circle cx="200" cy="200" r="134" fill="url(#dial-face)" className="dial-face" />
+          {Array.from({ length: 60 }, (_, i) => (
+            <line key={i} x1="200" x2="200" y1={i % 5 ? 13 : 11} y2="21" className={i % 5 ? 'tick' : 'tick tick--five'} transform={`rotate(${i * 6} 200 200)`} />
+          ))}
+          {ROMAN.map((n, h) => (
+            <text key={n} className="numeral" x={200 + 154 * Math.sin((h * Math.PI) / 6)} y={200 - 154 * Math.cos((h * Math.PI) / 6)} textAnchor="middle" dominantBaseline="central">{n}</text>
+          ))}
+          <g className="ring ring-a"><circle cx="200" cy="200" r="126" strokeDasharray="1 7" /></g>
+          <g className="ring ring-b"><circle cx="200" cy="200" r="114" strokeDasharray="170 188" /></g>
+          <g className="ring ring-c"><circle cx="200" cy="200" r="102" strokeDasharray="40 30 4 30" /></g>
+        </svg>
+        <svg viewBox="0 0 400 400" aria-hidden className="hands">
+          <g className="hand hand--hour" style={hand((daySec / 120) % 360)}>
+            <path d="M200 112 L206 124 L204.5 196 H195.5 L194 124 Z" />
+            <path className="lume" d="M200 122 L202.6 128 L201.8 170 H198.2 L197.4 128 Z" />
+          </g>
+          <g className="hand hand--minute" style={hand((daySec / 10) % 360)}>
+            <path d="M200 60 L203.6 70 L202.6 196 H197.4 L196.4 70 Z" />
+            <path className="lume" d="M200 70 L201.6 76 L201.1 150 H198.9 L198.4 76 Z" />
+          </g>
+          <g className="hand hand--second" style={hand(daySec * 6)}>
+            <line x1="200" y1="232" x2="200" y2="30" />
+            <circle className="counter" cx="200" cy="238" r="5" />
+            <circle className="bead" cx="200" cy="26" r="3.4" />
+          </g>
+          <circle className="pin" cx="200" cy="200" r="5" />
+        </svg>
+        <h1 className="core-title">CRONOS</h1>
       </div>
+      <div className={`status${status ? ' on' : ''}`} role="status">{label}</div>
+
       <div className="talk">
         {talk && <><div className="you">나 · {talk.you}</div><div className="bot">{talk.bot}</div></>}
       </div>
+
       <div className="dock">
-        <div className={`status${status === 'listening' ? ' on' : ''}`}>{label}</div>
-        <button className={`mic${status === 'listening' ? ' on' : ''}`} onClick={mic} aria-label="말하기">
-          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><rect x="9" y="2" width="6" height="12" rx="3" /><path d="M5 10a7 7 0 0 0 14 0M12 17v4" /></svg>
-        </button>
+        <div className="cmd">
+          <button className={`mic${status === 'listening' ? ' on' : ''}`} onClick={mic} aria-label="말하기">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><rect x="9" y="2" width="6" height="12" rx="3" /><path d="M5 10a7 7 0 0 0 14 0M12 17v4" /></svg>
+          </button>
+          <input disabled={!!status} placeholder="명령을 입력하거나, 음성으로 말해보세요…" value={text} enterKeyHint="send"
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) send() }} />
+          <button className="send" disabled={!!status} onClick={send} aria-label="보내기">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z" /></svg>
+          </button>
+        </div>
         <div className="chips">
-          {[['오늘 일정', '오늘 일정 알려줘'], ['할 일', '오늘 할 일 알려줘'], ['날씨', '오늘 날씨 알려줘']].map(([l, q]) => (
-            <button key={l} disabled={!!status} onClick={() => { audio.current ??= new Audio(); run(q) }}>{l}</button>
+          {['오늘 일정 알려줘', '할 일 알려줘', '날씨 어때?'].map((q) => (
+            <button key={q} disabled={!!status} onClick={() => { audio.current ??= new Audio(); run(q) }}>{q}</button>
           ))}
         </div>
-        <input className="type" disabled={!!status} placeholder="글로 쓰기…" value={text} enterKeyHint="send"
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { audio.current ??= new Audio(); if (run(text)) setText('') } }} />
       </div>
+
+      {menu && <div className="shade" onClick={() => setMenu('')} />}
+      <aside className={`drawer l${menu === 'left' ? ' open' : ''}`} aria-hidden={menu !== 'left'}>
+        {X}
+        <div className="clock">{pad(now.getHours())}:{pad(now.getMinutes())}</div>
+        <div className="date">{now.getMonth() + 1}월 {now.getDate()}일 {DAYS[now.getDay()]}요일</div>
+        <div className="wx"><Wx size={26} strokeWidth={1.6} /><b>{weather ? `${weather.temp}°` : '—'}</b>{CITY} {weather ? describe(weather.code).label : ''}</div>
+        <hr />
+        <h2>오늘의 일정</h2>
+        {events.length ? events.map((e) => <div className="row" key={e.id}><span className="t">{e.time}</span>{e.title}</div>)
+          : <div className="row empty">오늘 등록된 일정이 없어요.</div>}
+        <hr />
+        <h2>할 일 목록</h2>
+        {todayTodos.length ? todayTodos.map((t) => (
+          <div className={`row${t.done ? ' done' : ''}`} key={t.id}><span className={`box${t.done ? ' on' : ''}`} />{t.text}</div>
+        )) : <div className="row empty">할 일이 없어요.</div>}
+      </aside>
+      <aside className={`drawer r${menu === 'right' ? ' open' : ''}`} aria-hidden={menu !== 'right'}>
+        {X}
+        <div className="on">● 연결됨</div>
+        <div className="hello">안녕하세요, {USER}님.<br />{left ? `오늘 남은 일정이 ${left}개예요.` : '오늘 남은 일정이 없어요.'}</div>
+        <hr />
+        <h2>최근 활동</h2>
+        {activity.length ? activity.map((a, i) => <div className="row" key={i}><span className="t">{a.t}</span>{a.text}</div>)
+          : <div className="row empty">아직 활동 기록이 없어요.</div>}
+      </aside>
     </div>
   )
 }
