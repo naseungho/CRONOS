@@ -308,7 +308,8 @@ public class MainActivity extends Activity {
             String w = pendingWake; pendingWake = null; return w;
         }
         @JavascriptInterface public void stopListening() { runOnUiThread(() -> { if (recognizer != null) recognizer.stopListening(); }); }
-        @JavascriptInterface public String nowPlaying() { return mediaJson(); }
+        // the box opening re-reads the sessions: right after an install Android refuses them until it binds 알림 접근 again
+        @JavascriptInterface public String nowPlaying() { runOnUiThread(MainActivity.this::attachMedia); return mediaJson(); }
         @JavascriptInterface public void openMediaAccess() {
             runOnUiThread(() -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
         }
