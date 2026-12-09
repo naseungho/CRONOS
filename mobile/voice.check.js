@@ -25,4 +25,11 @@ const spy = class {
 assert.equal(await listenOnce({ Recognition: spy }), '')
 assert.deepEqual(cfg, { lang: 'ko-KR', interimResults: false })
 
+// inside the Android app: the native recognizer answers through window.__cronosHeard (null = mic permission refused)
+const host = {}
+const bridge = (answer) => ({ listen() { queueMicrotask(() => host.__cronosHeard(answer)) } })
+assert.equal(await listenOnce({ android: bridge('일정 알려줘'), host }), '일정 알려줘')
+assert.equal(await listenOnce({ android: bridge(''), host }), '')
+await assert.rejects(listenOnce({ android: bridge(null), host }), { message: 'mic-denied' })
+
 console.log('voice: all checks passed')

@@ -1,6 +1,6 @@
 // The ☰ menu: the desktop sidebar on a phone — an icon rail (홈·일정·작업·파일·미디어·설정) and the page beside it
 import { useEffect, useState } from 'react'
-import { House, CalendarDays, SquareCheckBig, FolderOpen, CirclePlay, Settings, X, FileText, Image, Music, Film } from 'lucide-react'
+import { House, CalendarDays, SquareCheckBig, FolderOpen, CirclePlay, Settings, X, FileText, Image, Music, Film, SkipBack, SkipForward, Play, Pause } from 'lucide-react'
 import { toggleTodo, removeTodo, removeEvent, watchEventsRange, watchMedia, currentEmail } from '../src/firebase.js'
 import { dateLabel } from '../src/commands.js'
 
@@ -130,8 +130,46 @@ const SERVICES = [['유튜브', 'https://www.youtube.com'], ['유튜브 뮤직',
   ['티빙', 'https://www.tving.com'], ['디즈니+', 'https://www.disneyplus.com'], ['쿠팡플레이', 'https://www.coupangplay.com'],
   ['웨이브', 'https://www.wavve.com'], ['Spotify', 'https://open.spotify.com']]
 
-// the laptop's now-playing card — used by the 미디어 page and the right-hand (사람) menu, like the desktop's right panel
-export function NowPlaying({ uid }) {
+// 지금 재생 중 — used by the 미디어 page and the right-hand (사람) menu, like the desktop's right panel.
+// Inside the Android app it's the phone's own media (the app pushes window.__cronosMedia); in a plain browser,
+// where Android won't share that, it falls back to what the laptop CRONOS is playing.
+const android = globalThis.CronosAndroid
+const parse = (s) => { try { return JSON.parse(s) } catch { return { access: false } } }
+
+function PhoneNowPlaying() {
+  const [state, setState] = useState(() => parse(android.nowPlaying()))
+  useEffect(() => {
+    window.__cronosMedia = setState
+    return () => { window.__cronosMedia = null }
+  }, [])
+  const m = state.session
+  return (
+    <>
+      <h2>지금 재생 중</h2>
+      {!state.access ? (
+        <>
+          <div className="row empty">폰에서 재생 중인 미디어를 보려면 CRONOS에 ‘알림 접근’을 허용해 주세요.</div>
+          <button className="btn small" onClick={() => android.openMediaAccess()}>알림 접근 허용하러 가기</button>
+        </>
+      ) : !m ? <div className="row empty">폰에서 재생 중인 미디어가 없어요.</div> : (
+        <div className="np">
+          <div className="art">{m.thumb ? <img src={m.thumb} alt="" /> : <span>{m.service}</span>}</div>
+          <div className="np-text">
+            <b>{m.title}</b>
+            <small>{[...mediaMeta(m), m.playing ? '재생 중' : '일시정지'].join(' · ')}</small>
+            <div className="controls">
+              <button aria-label="이전" onClick={() => android.media('prev')}><SkipBack size={18} /></button>
+              <button aria-label={m.playing ? '일시정지' : '재생'} onClick={() => android.media('toggle')}>{m.playing ? <Pause size={20} /> : <Play size={20} />}</button>
+              <button aria-label="다음" onClick={() => android.media('next')}><SkipForward size={18} /></button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  )
+}
+
+function LaptopNowPlaying({ uid }) {
   const [state, setState] = useState(undefined)
   useEffect(() => watchMedia(uid, setState, () => setState(null)), [uid])
   const m = state?.session
@@ -147,10 +185,12 @@ export function NowPlaying({ uid }) {
           </div>
         </div>
       )}
-      <p className="note">노트북 CRONOS가 켜져 있을 때 바뀐 내용이 보여요.</p>
+      <p className="note">폰 미디어는 CRONOS 앱에서 보여요. 이 화면은 노트북 CRONOS가 켜져 있을 때 바뀐 내용이에요.</p>
     </>
   )
 }
+
+export const NowPlaying = android ? PhoneNowPlaying : LaptopNowPlaying
 
 function Media({ uid }) {
   return (
@@ -168,7 +208,7 @@ function Setup({ city }) {
     <>
       <h2>설정</h2>
       <div className="set">계정<small>연결됨 · {currentEmail() ?? '—'}<br />노트북과 같은 일정·할 일을 봐요</small></div>
-      <div className="set">음성 인식<small>폰 크롬 음성 인식</small></div>
+      <div className="set">음성 인식<small>{android ? '안드로이드 음성 인식' : '폰 크롬 음성 인식'}</small></div>
       <div className="set">목소리<small>Fish Audio, 지정한 목소리</small></div>
       <div className="set">날씨 지역<small>{city}</small></div>
     </>
