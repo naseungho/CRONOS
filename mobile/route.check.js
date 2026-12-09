@@ -16,4 +16,9 @@ assert.deepEqual(route('우유 사기 넣어 줘', now), { kind: 'todo', todo: {
 for (const cmd of ['내일 일정 많아서 피곤해', '오늘 일정 알려줘', '날씨 어때'])
   assert.deepEqual(route(cmd, now), { kind: 'chat', text: cmd }, cmd)
 
+// "대화 모드" / "비서 모드로 바꿔줘" switch modes, like the desktop's mode button
+assert.deepEqual(route('대화 모드', now), { kind: 'mode', mode: 'chat' })
+assert.deepEqual(route('대화모드로 바꿔줘', now), { kind: 'mode', mode: 'chat' })
+assert.deepEqual(route('비서 모드로 바꿔줘', now), { kind: 'mode', mode: 'assistant' })
+
 console.log('route: all checks passed')

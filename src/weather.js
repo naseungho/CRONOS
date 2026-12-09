@@ -43,6 +43,17 @@ export async function fetchWeather() {
 }
 
 // Spoken answer; "도" instead of "°C" so the TTS reads it naturally
+// 비서 모드 answers (desktop and phone). ponytail: keyword mock, replace with the real assistant API call
+export function reply(cmd, events, todos, weather) {
+  if (cmd.includes('일정')) return !events.length ? '오늘 등록된 일정이 없어요.' : `오늘 일정은 ${events.length}개예요. ${events.map((e) => `${e.time} ${e.title}`).join(', ')}.`
+  if (cmd.includes('할 일')) {
+    const left = todos.filter((t) => !t.done).map((t) => t.text)
+    return left.length ? `남은 할 일은 ${left.length}개예요. ${left.join(', ')}.` : '남은 할 일이 없어요.'
+  }
+  if (cmd.includes('날씨')) return weatherReply(weather)
+  return null
+}
+
 export function weatherReply(w) {
   if (!w) return `${CITY} 날씨를 아직 가져오지 못했어요. 인터넷 연결을 확인해 주세요.`
   return `${CITY}은 지금 ${w.temp}도이고, ${describe(w.code).phrase}. `

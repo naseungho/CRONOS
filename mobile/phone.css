@@ -81,7 +81,10 @@ button:disabled { opacity:.5 }
 .wx svg { color:var(--lume) } .wx b { font-size:22px; color:var(--text); font-weight:500 }
 hr { border:0; border-top:1px solid var(--line); margin:22px 0 }
 .drawer h2 { font-size:14px; font-weight:500; color:var(--muted); margin-bottom:8px }
-.on { font-size:13px; color:#5fd38d; margin-bottom:14px }
+.drawer .head { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px }
+.on { font-size:13px; color:#5fd38d }
+/* same pill as the desktop's mode button */
+.mode-btn { display:inline-flex; align-items:center; gap:6px; min-height:30px; padding:0 12px 0 10px; border:1px solid var(--line-strong); border-radius:999px; background:none; color:var(--muted); font:inherit; font-size:13px }
 .hello { font-size:22px; font-weight:600; line-height:1.4 }
 /* ☰ menu = the desktop sidebar: icon rail + page */
 .drawer.menu { display:flex; padding:0; width:min(94%, 400px) }

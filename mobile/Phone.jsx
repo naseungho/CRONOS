@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { Sun, CloudSun, Cloud, CloudFog, CloudSnow, CloudLightning, CloudRain } from 'lucide-react'
+import { Sun, CloudSun, Cloud, CloudFog, CloudSnow, CloudLightning, CloudRain, Bot, MessagesSquare } from 'lucide-react'
 import { dateLabel, isTask, askTask } from '../src/commands.js'
 import { addEvent, addTodo, idToken, onUser, removeEvent, removeTodo, signInEmail, upcomingEvents, watchEvents, watchTodos } from '../src/firebase.js'
 import { chatContext, stripCues } from '../src/persona.js'
-import { CITY, describe, fetchWeather } from '../src/weather.js'
+import { CITY, describe, fetchWeather, reply } from '../src/weather.js'
 import { chat, voice } from './api.js'
 import { route } from './route.js'
 import { listenOnce, wakeRest } from './voice.js'
@@ -82,6 +82,9 @@ export default function Phone() {
   const [now, setNow] = useState(new Date())
   const [talk, setTalk] = useState(null) // { you, bot }
   const [status, setStatus] = useState('') // '' = idle, 'listening' | 'busy'
+  // every launch starts in 비서 모드 (like the desktop); "대화 모드" or the button switches
+  const [mode, setMode] = useState('assistant')
+  const switchMode = (m) => { if (m === 'chat') history.current = []; setMode(m) } // a new 대화 모드 starts a fresh conversation
   const [msg, setMsg] = useState('')
   const [text, setText] = useState('')
   const [menu, setMenu] = useState('') // '' | 'left' (time, weather, lists) | 'right' (greeting, activity)
@@ -129,7 +132,13 @@ export default function Phone() {
     }
     try {
       const r = route(input, n)
-      if (r.kind === 'chat') {
+      if (r.kind === 'mode') {
+        switchMode(r.mode)
+        say(`[happy] ${r.mode === 'chat' ? '대화' : '비서'} 모드로 바꿨어요.`)
+      } else if (r.kind === 'chat' && mode === 'assistant') {
+        // 비서 모드: the desktop's answers for 일정 / 할 일 / 날씨; anything else points to 대화 모드
+        say(`[calm] ${reply(input, events, todayTodos, weather) ?? '비서 모드에서는 일정·할 일 추가나 조회, 날씨를 도와드려요. 이야기를 나누려면 ‘대화 모드’라고 말해 주세요.'}`)
+      } else if (r.kind === 'chat') {
         const ctx = chatContext(n, events, todayTodos, weather)
         for await (const s of chat(history.current, input, ctx, { token: idToken })) say(s)
         history.current = [...history.current, { role: 'user', content: input }, { role: 'assistant', content: bot }].slice(-12)
@@ -276,7 +285,12 @@ export default function Phone() {
       <Menu open={menu === 'left'} onClose={() => setMenu('')} uid={uid} now={now} weather={weather} Wx={Wx} city={CITY} describe={describe} events={events} todos={todayTodos} />
       <aside className={`drawer r${menu === 'right' ? ' open' : ''}`} aria-hidden={menu !== 'right'}>
         {X}
-        <div className="on">● 연결됨</div>
+        <div className="head">
+          <div className="on">● 연결됨</div>
+          <button type="button" className="mode-btn" onClick={() => switchMode(mode === 'chat' ? 'assistant' : 'chat')}>
+            {mode === 'chat' ? <><MessagesSquare size={14} strokeWidth={1.8} aria-hidden />대화 모드</> : <><Bot size={14} strokeWidth={1.8} aria-hidden />비서 모드</>}
+          </button>
+        </div>
         <div className="hello">안녕하세요, {USER}님.<br />{left ? `오늘 남은 일정이 ${left}개예요.` : '오늘 남은 일정이 없어요.'}</div>
         <hr />
         <h2>최근 활동</h2>

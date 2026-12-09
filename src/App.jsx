@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import { onUser, watchTodos, addTodo, removeTodo, watchEvents, addEvent, removeEvent, upcomingEvents, saveMedia } from './firebase.js'
 import { parseTodo, parseBareTodo, parseEvent, parseRemove, parseOpen, parseClose, YES, NO, dateLabel, isTask, askTask } from './commands.js'
-import { CITY, describe, fetchWeather, weatherReply } from './weather.js'
+import { CITY, describe, fetchWeather, reply } from './weather.js'
 import { chatSentences, warmUp } from './chat.js'
 import { chatContext, stripCues } from './persona.js'
 import Sidebar, { mediaMeta } from './Sidebar.jsx'
@@ -171,17 +171,6 @@ function mediaReply(action, media) {
   if (!media) return { text: '지금 재생할 수 있는 미디어가 없어요. 유튜브나 음악 앱에서 먼저 틀어 주세요.' }
   const text = { next: '다음으로 넘길게요.', prev: '이전으로 돌아갈게요.', pause: `${media.title}, 일시정지할게요.`, play: `${media.title}, 재생할게요.` }[action]
   return { text, media: action, log: [Music, `${media.service} 미디어를 ${{ next: '다음으로 넘겼', prev: '이전으로 돌렸', pause: '일시정지했', play: '재생했' }[action]}습니다.`] }
-}
-
-// ponytail: keyword mock, replace with the real assistant API call
-function reply(cmd, events, todos, weather) {
-  if (cmd.includes('일정')) return !events.length ? '오늘 등록된 일정이 없어요.' : `오늘 일정은 ${events.length}개예요. ${events.map((e) => `${e.time} ${e.title}`).join(', ')}.`
-  if (cmd.includes('할 일')) {
-    const left = todos.filter((t) => !t.done).map((t) => t.text)
-    return left.length ? `남은 할 일은 ${left.length}개예요. ${left.join(', ')}.` : '남은 할 일이 없어요.'
-  }
-  if (cmd.includes('날씨')) return weatherReply(weather)
-  return null
 }
 
 export default function App() {
