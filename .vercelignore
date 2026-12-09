@@ -1,0 +1,7 @@
+.env*
+.claude
+.superpowers
+.preview
+models
+voice
+dist

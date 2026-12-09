@@ -4,9 +4,10 @@ import {
   Mic, Send, Music, SkipBack, SkipForward, Play, Pause, Terminal, AppWindow, FileText, FolderOpen, Power, MessagesSquare, Bot, Moon, Package, Minus, Square, X,
 } from 'lucide-react'
 import { onUser, watchTodos, addTodo, removeTodo, watchEvents, addEvent, removeEvent, upcomingEvents } from './firebase.js'
-import { parseTodo, parseEvent, parseRemove, parseOpen, parseClose, YES, NO, dateLabel } from './commands.js'
+import { parseTodo, parseBareTodo, parseEvent, parseRemove, parseOpen, parseClose, YES, NO, dateLabel, isTask, askTask } from './commands.js'
 import { CITY, describe, fetchWeather, weatherReply } from './weather.js'
-import { chatSentences, stripCues, warmUp } from './chat.js'
+import { chatSentences, warmUp } from './chat.js'
+import { chatContext, stripCues } from './persona.js'
 import Sidebar, { mediaMeta } from './Sidebar.jsx'
 
 const USER = '나승호'
@@ -78,13 +79,15 @@ async function handle(cmd, { uid, now, events, todos, weather, pending, media, c
     if (YES.test(cmd)) return ask.run()
   }
 
-  const todo = parseTodo(cmd)
-  if (todo) {
+  const addTodoReply = async (todo) => {
     if (!todo.text) return { text: '어떤 할 일을 추가할까요? 예: “장보기 할 일 추가해줘”' }
+    if (!isTask(todo.text)) return { text: askTask(todo.text) }
     if (!uid) return { text: '아직 저장소에 연결되지 않았어요. 잠시 뒤 다시 말해 주세요.' }
     await addTodo(uid, todo.text)
     return { text: `‘${todo.text}’를 할 일에 추가했어요.`, log: [SquareCheckBig, `할 일 ‘${todo.text}’를 추가했습니다.`] }
   }
+  const todo = parseTodo(cmd)
+  if (todo) return addTodoReply(todo)
   const ev = parseEvent(cmd, now)
   if (ev) {
     if (!ev.title) return { text: '어떤 일정을 추가할까요? 예: “내일 오후 3시에 팀 회의 일정 추가해줘”' }
@@ -145,6 +148,9 @@ async function handle(cmd, { uid, now, events, todos, weather, pending, media, c
     if (!window.cronos) return { text: '프로그램 종료는 데스크탑 앱(npm run app)에서만 할 수 있어요.' }
     return closeReply(await window.cronos.close(close.name, false), close.name, pending)
   }
+  // "장보기 추가해줘" (no 할 일 / 일정): a todo in both modes — the chat model would only pretend to add it
+  const bare = parseBareTodo(cmd)
+  if (bare) return addTodoReply(bare)
   // 대화 모드: questions go to the chat model, which gets the schedule and weather as context
   // (so "내일 일정 많아서 피곤해" is talked about, not answered with a schedule readout)
   if (chatting) return null
@@ -165,17 +171,6 @@ function mediaReply(action, media) {
   if (!media) return { text: '지금 재생할 수 있는 미디어가 없어요. 유튜브나 음악 앱에서 먼저 틀어 주세요.' }
   const text = { next: '다음으로 넘길게요.', prev: '이전으로 돌아갈게요.', pause: `${media.title}, 일시정지할게요.`, play: `${media.title}, 재생할게요.` }[action]
   return { text, media: action, log: [Music, `${media.service} 미디어를 ${{ next: '다음으로 넘겼', prev: '이전으로 돌렸', pause: '일시정지했', play: '재생했' }[action]}습니다.`] }
-}
-
-// what the chat model should know about right now, in one line
-function chatContext(now, events, todos, weather) {
-  const left = todos.filter((t) => !t.done).map((t) => t.text)
-  return [
-    now.toLocaleString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long', hour: 'numeric', minute: '2-digit' }),
-    weather ? weatherReply(weather) : '날씨 정보 없음',
-    events.length ? `오늘 일정: ${events.map((e) => `${e.time} ${e.title}`).join(', ')}` : '오늘 일정 없음',
-    left.length ? `남은 할 일: ${left.join(', ')}` : '남은 할 일 없음',
-  ].join(' / ')
 }
 
 // ponytail: keyword mock, replace with the real assistant API call

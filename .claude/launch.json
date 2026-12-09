@@ -1,6 +1,27 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "cronos", "runtimeExecutable": "npx", "runtimeArgs": ["vite", "--port", "47160", "--strictPort"], "port": 47160 }
+    {
+      "name": "cronos",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "--port",
+        "47160",
+        "--strictPort"
+      ],
+      "port": 47160
+    },
+    {
+      "name": "cronos-mobile",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "--config",
+        "mobile/vite.config.js",
+        "--strictPort"
+      ],
+      "port": 47170
+    }
   ]
 }

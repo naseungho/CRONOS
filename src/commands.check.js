@@ -1,6 +1,6 @@
 // Run: node src/commands.check.js
 import assert from 'node:assert/strict'
-import { parseTodo, parseEvent, parseRemove, parseOpen, parseClose, YES, NO, dateLabel, normalizeHours } from './commands.js'
+import { parseTodo, parseEvent, parseRemove, parseOpen, parseClose, YES, NO, dateLabel, normalizeHours, isTask, askTask } from './commands.js'
 
 const now = new Date(2026, 9, 13, 21, 0) // 2026-10-13 (화) 21:00
 
@@ -11,6 +11,7 @@ for (const [cmd, text] of [
   ['할 일 추가: 우유 사기', '우유 사기'],
   ['할일에 운동하기 좀 넣어줘', '운동하기'],
   ['할 일 추가해줘', ''],
+  ['장보기 할 일 추가 해 줘', '장보기'],
 ]) assert.deepEqual(parseTodo(cmd), { text }, cmd)
 
 assert.equal(parseTodo('할 일 알려줘'), null)
@@ -32,6 +33,9 @@ for (const [cmd, date, time, title] of [
   ['크로노스. 내일 오후 3시에 팀회의 일정 추가하죠.'.replace('크로노스. ', ''), '2026-10-14', '15:00', '팀회의'],
   ['내일 오후 세시에 팀 회의 일정 추가해줘', '2026-10-14', '15:00', '팀 회의'],
   ['오전 열한 시 반에 병원 일정 잡아줄래', '2026-10-13', '11:30', '병원'],
+  // spaced endings after the verb (speech recognizer output)
+  ['내일 오후 3시에 테스트 회의 일정 추가 해 줘', '2026-10-14', '15:00', '테스트 회의'],
+  ['내일 오후 3시에 팀 회의 일정 등록 해 주세요', '2026-10-14', '15:00', '팀 회의'],
 ]) assert.deepEqual(parseEvent(cmd, now), { date, time, title }, cmd)
 
 for (const [cmd, want] of [
@@ -68,5 +72,13 @@ for (const [cmd, kind, name] of [
 assert.equal(parseRemove('장보기 할 일 추가해줘'), null)
 assert.equal(parseRemove('오늘 일정 알려줘'), null)
 assert.equal(parseTodo('장보기 할 일 삭제해줘'), null)
+
+// a to-do must say what to do: "우유" is asked back, "우유 사기" is saved
+for (const t of ['우유 사기', '장보기', '병원 가기', '운동하기', '운동', '영어 공부', '방 청소', '빨래', '수학 숙제', '엄마한테 전화', '치과 예약', '책상 정리', '발표 준비'])
+  assert.equal(isTask(t), true, t)
+for (const t of ['우유', '계란', '보고서', '엄마'])
+  assert.equal(isTask(t), false, t)
+assert.equal(askTask('우유'), '‘우유’로 무엇을 할까요? 예: 우유 사기')
+assert.equal(askTask('계란'), '‘계란’으로 무엇을 할까요? 예: 계란 사기')
 
 console.log('commands: all checks passed')

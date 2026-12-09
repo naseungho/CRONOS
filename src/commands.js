@@ -3,7 +3,7 @@
 
 const ADD = /(추가|넣어|등록|잡아|저장)/
 // the verb plus whatever ending follows it (추가해줘 / 추가 해 줘 / 추가하죠 / 잡아줄래 …)
-const VERB = /(?:을|를)?\s*(?:추가|넣어|등록|잡아|저장)(?:\s*(?:해|하|줘|주|줄)\S*)?\S*[.!?~]*/g
+const VERB = /(?:을|를)?\s*(?:추가|넣어|등록|잡아|저장)(?:\s*(?:해|하|줘|주|줄)\S*)*\S*[.!?~]*/g
 const WEEKDAYS = '일월화수목금토'
 const pad = (n) => String(n).padStart(2, '0')
 
@@ -21,6 +21,22 @@ export function parseTodo(cmd) {
   if (!/할\s?일/.test(cmd) || !ADD.test(cmd)) return null
   const text = tidy(cmd.replace(/할\s?일\s*(?:목록)?\s*(?:에다가?|에|으로|로)?/g, ' ').replace(VERB, ' '))
   return { text }
+}
+
+// "장보기 추가해줘" — an add verb with neither 할 일 nor 일정; callers try it after events and removals
+export function parseBareTodo(cmd) {
+  if (!ADD.test(cmd)) return null
+  return { text: tidy(cmd.replace(VERB, ' ')) }
+}
+
+// A to-do says what to do: "우유 사기" / "운동" yes, a bare thing like "우유" no.
+// ponytail: ending + word list, add words to ACTS when a real to-do gets asked back
+const ACTS = /(?:기|운동|공부|청소|빨래|숙제|설거지|산책|독서|정리|준비|연습|복습|예습|전화|연락|예약|신청|제출|확인|결제|수리|세탁|면접|상담|진료)$/
+export const isTask = (text) => ACTS.test(text.trim())
+// the ask-back when it isn't one; 로/으로 follows the last syllable (우유로, 계란으로)
+export const askTask = (text) => {
+  const j = (text.charCodeAt(text.length - 1) - 0xac00) % 28
+  return `‘${text}’${j > 0 && j !== 8 ? '으로' : '로'} 무엇을 할까요? 예: ${text} 사기`
 }
 
 // "세 시", "열한시" → "3시": speech recognizers sometimes write native-Korean hour numbers in Hangul

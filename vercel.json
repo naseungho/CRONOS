@@ -1,0 +1,6 @@
+{
+  "buildCommand": "npm run mobile:build",
+  "outputDirectory": "dist-mobile",
+  "installCommand": "npm install --ignore-scripts",
+  "framework": null
+}

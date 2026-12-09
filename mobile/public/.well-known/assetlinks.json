@@ -1,0 +1,4 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": { "namespace": "android_app", "package_name": "com.cronos.phone", "sha256_cert_fingerprints": ["1C:3B:E7:BF:5A:5E:5D:1A:E7:11:49:27:B8:9D:02:13:9F:98:D2:6E:10:64:FF:33:9E:16:D4:E4:9E:1E:7C:2B"] }
+}]
