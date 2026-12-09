@@ -10,6 +10,9 @@ assert.deepEqual(route('내일 오후 3시에 팀 회의 일정 추가해줘', n
   event: { date: '2026-10-14', time: '15:00', title: '팀 회의' },
 })
 assert.deepEqual(route('치과 일정 취소해줘', now), { kind: 'remove', remove: { kind: 'event', name: '치과' } })
+// no 할 일 / 일정 word: a bare "X 추가해줘" is a todo, never chat (chat would only pretend to add it)
+assert.deepEqual(route('장보기 추가해줘', now), { kind: 'todo', todo: { text: '장보기' } })
+assert.deepEqual(route('우유 사기 넣어 줘', now), { kind: 'todo', todo: { text: '우유 사기' } })
 for (const cmd of ['내일 일정 많아서 피곤해', '오늘 일정 알려줘', '날씨 어때'])
   assert.deepEqual(route(cmd, now), { kind: 'chat', text: cmd }, cmd)
 

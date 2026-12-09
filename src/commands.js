@@ -23,6 +23,12 @@ export function parseTodo(cmd) {
   return { text }
 }
 
+// "장보기 추가해줘" — an add verb with neither 할 일 nor 일정; callers try it after events and removals
+export function parseBareTodo(cmd) {
+  if (!ADD.test(cmd)) return null
+  return { text: tidy(cmd.replace(VERB, ' ')) }
+}
+
 // "세 시", "열한시" → "3시": speech recognizers sometimes write native-Korean hour numbers in Hangul
 const HOURS = { 열한: 11, 열두: 12, 열: 10, 한: 1, 두: 2, 세: 3, 네: 4, 다섯: 5, 여섯: 6, 일곱: 7, 여덟: 8, 아홉: 9 }
 export const normalizeHours = (s) =>
