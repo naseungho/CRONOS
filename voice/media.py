@@ -32,8 +32,9 @@ def emit(**kw):
     print(json.dumps({"type": "media", **kw}, ensure_ascii=False), flush=True)
 
 
-def window_titles():
-    titles = []
+def windows():
+    """[(hwnd, 제목)] — 보이는 (최소화 포함) 최상위 창"""
+    found = []
     user32 = ctypes.windll.user32
 
     @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
@@ -42,11 +43,46 @@ def window_titles():
         if n and user32.IsWindowVisible(hwnd):
             buf = ctypes.create_unicode_buffer(n + 1)
             user32.GetWindowTextW(hwnd, buf, n + 1)
-            titles.append(buf.value)
+            found.append((hwnd, buf.value))
         return True
 
     user32.EnumWindows(each, 0)
-    return titles
+    return found
+
+
+def window_titles():
+    return [t for _, t in windows()]
+
+
+def youtube_window(title):
+    """이 영상을 띄운 유튜브 창: 제목에 영상 이름이 든 "… - YouTube" 탭, 아니면 유튜브 앱 창 ("YouTube")."""
+    probe = title[:20].lower()
+    wins = [(h, t) for h, t in windows() if "youtube" in t.lower()]
+    return next((h for h, t in wins if probe and probe in t.lower()), None) or next((h for h, t in wins if t == "YouTube"), None)
+
+
+def youtube_next(hwnd):
+    """크롬의 유튜브는 영상 한 편일 때 Windows 에 '다음' 을 열어 주지 않는다 → 그 창에 유튜브 단축키 Shift+N 을 보내고
+    원래 창으로 돌아온다 (사용자가 고른 방식: 화면이 잠깐 유튜브로 바뀐다)."""
+    user32 = ctypes.windll.user32
+    VK_SHIFT, VK_MENU, VK_N, UP = 0x10, 0x12, 0x4E, 0x2
+    back, was_min = user32.GetForegroundWindow(), user32.IsIconic(hwnd)
+    if was_min:
+        user32.ShowWindow(hwnd, 9)                         # SW_RESTORE
+    user32.keybd_event(VK_MENU, 0, 0, 0)                   # Alt 를 눌렀다 떼야 다른 프로세스가 창을 앞으로 가져올 수 있다
+    user32.keybd_event(VK_MENU, 0, UP, 0)
+    user32.SetForegroundWindow(hwnd)
+    time.sleep(0.25)
+    if user32.GetForegroundWindow() == hwnd:               # 앞으로 못 가져왔으면 엉뚱한 창에 키를 보내지 않는다
+        user32.keybd_event(VK_SHIFT, 0, 0, 0)
+        user32.keybd_event(VK_N, 0, 0, 0)
+        user32.keybd_event(VK_N, 0, UP, 0)
+        user32.keybd_event(VK_SHIFT, 0, UP, 0)
+        time.sleep(0.15)
+    if was_min:
+        user32.ShowWindow(hwnd, 6)                         # SW_MINIMIZE
+    if back:
+        user32.SetForegroundWindow(back)
 
 
 SEEN = {}                                                  # (앱, 제목) → 알아낸 서비스. 다른 탭으로 옮겨도 유지
@@ -115,7 +151,8 @@ async def snapshot(session):
         "position": round(secs(tl.position), 1), "duration": round(secs(tl.end_time), 1),
         # 브라우저는 위치를 가끔만 알린다. 마지막 갱신 시각을 같이 주면 화면이 그 사이를 계산해 채운다
         "updatedAt": int(updated.timestamp() * 1000) if hasattr(updated, "timestamp") else int(time.time() * 1000),
-        "canToggle": c.is_play_pause_toggle_enabled, "canNext": c.is_next_enabled, "canPrev": c.is_previous_enabled,
+        "canToggle": c.is_play_pause_toggle_enabled, "canPrev": c.is_previous_enabled,
+        "canNext": c.is_next_enabled or youtube_window(props.title) is not None,  # 유튜브 영상 한 편: Shift+N 으로
         "canSeek": c.is_playback_position_enabled and secs(tl.end_time) > 0,
     }
 
@@ -131,7 +168,13 @@ async def control(session, cmd):
     elif name == "pause":
         await session.try_pause_async()
     elif name == "next":
-        await session.try_skip_next_async()
+        if session.get_playback_info().controls.is_next_enabled:
+            await session.try_skip_next_async()
+        else:
+            props = await session.try_get_media_properties_async()
+            hwnd = props and youtube_window(props.title)
+            if hwnd:
+                youtube_next(hwnd)
     elif name == "prev":
         await session.try_skip_previous_async()
     elif name == "seek" and arg:
