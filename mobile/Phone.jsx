@@ -21,6 +21,16 @@ const NOT_FOUND_LOGIN = ['auth/wrong-password', 'auth/invalid-credential', 'auth
 
 // Adds/removes for add/remove routes; returns the confirmation or prompt line (spoken with a cue).
 async function act(r, uid, now, todos) {
+  if (r.kind === 'open') {
+    const { name, want } = r.open
+    const android = globalThis.CronosAndroid
+    if (!android?.open) return '[calm] 앱과 파일 열기는 폰의 CRONOS 앱에서만 할 수 있어요.'
+    if (want === 'folder') return '[calm] 폰에서는 폴더 열기는 아직 못 해요. 파일 이름으로 말해 주세요.'
+    const o = JSON.parse(android.open(name, want ?? ''))
+    if (o.ok) return o.kind === 'app' ? `[happy] ${o.name}, 열게요.` : `[happy] ‘${o.name}’ 파일을 열게요.`
+    if (o.needFiles) return `[calm] ‘${name}’ 앱이 없어서 파일에서 찾아보려 했는데, 파일을 보려면 CRONOS에 ‘모든 파일 접근’을 허용해 주세요. 설정 화면을 열어 둘게요.`
+    return `[calm] 폰에서 ‘${name}’에 맞는 ${want === 'file' ? '파일' : '앱이나 파일'}을 찾지 못했어요.`
+  }
   if (r.kind === 'todo') {
     if (!r.todo.text) return '[calm] 어떤 할 일을 추가할까요? 예: “장보기 할 일 추가해줘”'
     if (!isTask(r.todo.text)) return `[calm] ${askTask(r.todo.text)}`

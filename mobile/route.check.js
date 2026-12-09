@@ -21,4 +21,9 @@ assert.deepEqual(route('대화 모드', now), { kind: 'mode', mode: 'chat' })
 assert.deepEqual(route('대화모드로 바꿔줘', now), { kind: 'mode', mode: 'chat' })
 assert.deepEqual(route('비서 모드로 바꿔줘', now), { kind: 'mode', mode: 'assistant' })
 
+// "카톡 열어줘" / "기획안 파일 열어줘": an app or a file on the phone (the desktop's parseOpen)
+assert.deepEqual(route('카카오톡 열어줘', now), { kind: 'open', open: { name: '카카오톡', want: undefined } })
+assert.deepEqual(route('기획안 파일 열어줘', now), { kind: 'open', open: { name: '기획안', want: 'file' } })
+assert.deepEqual(route('장보기 추가해줘', now), { kind: 'todo', todo: { text: '장보기' } })
+
 console.log('route: all checks passed')

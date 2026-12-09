@@ -3,6 +3,11 @@ package com.cronos.phone;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ComponentName;
+import android.content.ContentUris;
+import android.content.pm.ResolveInfo;
+import android.database.Cursor;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
@@ -235,6 +240,10 @@ public class MainActivity extends Activity {
                 PlaybackState st = c.getPlaybackState();
                 if (st != null && st.getState() == PlaybackState.STATE_PLAYING) { pick = c; break; }
             }
+            // nothing playing: stay with the app the user was on (paused YouTube), not whichever paused player is listed first —
+            // otherwise ▶/⏭ went to another app's music
+            if (pick == null && current != null) for (MediaController c : list)
+                if (live(c) && c.getSessionToken().equals(current.getSessionToken())) { pick = c; break; }
             if (pick == null) for (MediaController c : list) if (live(c)) { pick = c; break; }
             if (current != null) current.unregisterCallback(onChange);
             current = pick;
@@ -284,6 +293,41 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> web.evaluateJavascript("window.__cronosMedia && window.__cronosMedia(" + json + ")", null));
     }
 
+    // spoken name → app label: exact first, then one containing the other; a few nicknames
+    static String norm(String s) { return s.toLowerCase().replaceAll("[\\s._\\-()\\[\\]]+", ""); }
+    static final String[][] ALIAS = {
+        { "카톡", "카카오톡" }, { "유튜브", "youtube" }, { "유튜브뮤직", "youtubemusic" }, { "크롬", "chrome" },
+        { "인스타", "instagram" }, { "인스타그램", "instagram" }, { "넷플릭스", "netflix" }, { "지메일", "gmail" },
+        { "구글맵", "지도" }, { "플레이스토어", "playstore" }, { "스포티파이", "spotify" }, { "틱톡", "tiktok" },
+    };
+    ResolveInfo findApp(String spoken) {
+        String want = norm(spoken);
+        for (String[] a : ALIAS) if (a[0].equals(want)) want = a[1];
+        List<ResolveInfo> apps = getPackageManager().queryIntentActivities(
+                new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0);
+        ResolveInfo part = null;
+        for (ResolveInfo r : apps) {
+            String label = norm(r.loadLabel(getPackageManager()).toString());
+            if (label.isEmpty() || r.activityInfo.packageName.equals(getPackageName())) continue;
+            if (label.equals(want)) return r;
+            if (part == null && (label.contains(want) || (want.length() >= 2 && want.contains(label)))) part = r;
+        }
+        return part;
+    }
+
+    /** newest file whose name contains the spoken name (with or without spaces): {id, name, mime} */
+    String[] findFile(String spoken) {
+        String[] cols = { MediaStore.Files.FileColumns._ID, MediaStore.Files.FileColumns.DISPLAY_NAME, MediaStore.Files.FileColumns.MIME_TYPE };
+        String sel = "(" + MediaStore.Files.FileColumns.DISPLAY_NAME + " LIKE ? OR " + MediaStore.Files.FileColumns.DISPLAY_NAME + " LIKE ?) AND "
+                + MediaStore.Files.FileColumns.MIME_TYPE + " IS NOT NULL";
+        String[] args = { "%" + spoken.trim() + "%", "%" + spoken.replaceAll("\\s+", "") + "%" };
+        try (Cursor c = getContentResolver().query(MediaStore.Files.getContentUri("external"), cols, sel, args,
+                MediaStore.Files.FileColumns.DATE_MODIFIED + " DESC")) {
+            if (c == null || !c.moveToFirst()) return null;
+            return new String[] { c.getString(0), c.getString(1), c.getString(2) };
+        }
+    }
+
     static String nz(String s) { return s == null ? "" : s; }
 
     static String thumb(Bitmap b) {
@@ -309,6 +353,35 @@ public class MainActivity extends Activity {
         /** what WakeService heard before the app opened, once */
         @JavascriptInterface public String takeWake() {
             String w = pendingWake; pendingWake = null; return w;
+        }
+        /** "카톡 열어줘" / "기획안 파일 열어줘": the best matching app, else (or for want=file) the newest matching file */
+        @JavascriptInterface public String open(String name, String want) {
+            try {
+                JSONObject o = new JSONObject();
+                if (!"file".equals(want)) {
+                    ResolveInfo app = findApp(name);
+                    if (app != null) {
+                        Intent i = getPackageManager().getLaunchIntentForPackage(app.activityInfo.packageName);
+                        if (i != null) {
+                            startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                            return o.put("ok", true).put("kind", "app").put("name", app.loadLabel(getPackageManager())).toString();
+                        }
+                    }
+                }
+                if (!Environment.isExternalStorageManager()) { // 모든 파일 접근: needed to see documents, not just photos
+                    runOnUiThread(() -> startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + getPackageName()))));
+                    return o.put("ok", false).put("needFiles", true).toString();
+                }
+                String[] f = findFile(name);
+                if (f == null) return o.put("ok", false).toString();
+                Uri uri = ContentUris.withAppendedId(MediaStore.Files.getContentUri("external"), Long.parseLong(f[0]));
+                Intent v = new Intent(Intent.ACTION_VIEW).setDataAndType(uri, f[2])
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(Intent.createChooser(v, f[1]).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                return o.put("ok", true).put("kind", "file").put("name", f[1]).toString();
+            } catch (Exception e) {
+                return "{\"ok\":false}";
+            }
         }
         @JavascriptInterface public void stopListening() { runOnUiThread(() -> { if (recognizer != null) recognizer.stopListening(); }); }
         // the box opening re-reads the sessions: right after an install Android refuses them until it binds 알림 접근 again
