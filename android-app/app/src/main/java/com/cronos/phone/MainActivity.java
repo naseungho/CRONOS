@@ -16,7 +16,9 @@ import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
 import android.net.Uri;
+import android.media.AudioManager;
 import android.os.Bundle;
+import android.view.KeyEvent;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
@@ -59,6 +61,7 @@ public class MainActivity extends Activity {
     final Runnable nextWake = this::startWake;
     MediaSessionManager sessions;
     MediaController current;
+    List<MediaController> watched = new ArrayList<>(); // every session, so a change in any of them re-picks the box
     final MediaController.Callback onChange = new MediaController.Callback() {
         @Override public void onMetadataChanged(MediaMetadata m) { pushMedia(); }
         @Override public void onPlaybackStateChanged(PlaybackState s) { attachMedia(); } // stopped → pick another or empty the box
@@ -240,14 +243,12 @@ public class MainActivity extends Activity {
                 PlaybackState st = c.getPlaybackState();
                 if (st != null && st.getState() == PlaybackState.STATE_PLAYING) { pick = c; break; }
             }
-            // nothing playing: stay with the app the user was on (paused YouTube), not whichever paused player is listed first —
-            // otherwise ▶/⏭ went to another app's music
-            if (pick == null && current != null) for (MediaController c : list)
-                if (live(c) && c.getSessionToken().equals(current.getSessionToken())) { pick = c; break; }
+            // nothing playing: Android lists sessions most-recently-played first — the app the buttons below reach too
             if (pick == null) for (MediaController c : list) if (live(c)) { pick = c; break; }
-            if (current != null) current.unregisterCallback(onChange);
+            for (MediaController c : watched) c.unregisterCallback(onChange);
+            watched = list;
+            for (MediaController c : watched) c.registerCallback(onChange);
             current = pick;
-            if (current != null) current.registerCallback(onChange);
         } catch (SecurityException e) {
             current = null;
         }
@@ -389,17 +390,14 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void openMediaAccess() {
             runOnUiThread(() -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
         }
+        // ⏮ ⏯ ⏭ go out like a headset's buttons: Android hands them to the app the user last played (YouTube in its small
+        // window), where a controller picked by us could land on another, paused music app
         @JavascriptInterface public void media(String action) {
-            MediaController c = current;
-            if (c == null) return;
-            MediaController.TransportControls t = c.getTransportControls();
-            PlaybackState st = c.getPlaybackState();
-            boolean playing = st != null && st.getState() == PlaybackState.STATE_PLAYING;
-            switch (action) {
-                case "toggle": if (playing) t.pause(); else t.play(); break;
-                case "next": t.skipToNext(); break;
-                case "prev": t.skipToPrevious(); break;
-            }
+            int key = "next".equals(action) ? KeyEvent.KEYCODE_MEDIA_NEXT
+                    : "prev".equals(action) ? KeyEvent.KEYCODE_MEDIA_PREVIOUS : KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE;
+            AudioManager audio = getSystemService(AudioManager.class);
+            audio.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, key));
+            audio.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, key));
         }
     }
 }
